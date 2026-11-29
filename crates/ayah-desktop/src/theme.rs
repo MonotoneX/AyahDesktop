@@ -109,27 +109,38 @@ pub const fn rgba(r: u8, g: u8, b: u8, a: f32) -> Color {
     Color::from_rgba(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, a)
 }
 
-/// Arabic UI text helper with HarfBuzz `Advanced` shaping and right-alignment.
+/// Arabic UI text helper with HarfBuzz `Advanced` shaping.
+/// Note: We intentionally omit `align_x` on shrink-wrapped text to avoid
+/// `cosmic-text 0.12`'s `SubpixelBin::new(f32::INFINITY)` overflow when a text
+/// widget has unbounded width; use `ar_right` or container alignment instead.
 pub fn ar_text<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
     text(content)
         .font(FONT_UI)
         .shaping(text::Shaping::Advanced)
+}
+
+/// Right-aligned Arabic text helper — always use inside a bounded container.
+pub fn ar_right<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    text(content)
+        .font(FONT_UI)
+        .shaping(text::Shaping::Advanced)
+        .width(iced::Length::Fill)
         .align_x(Horizontal::Right)
 }
 
-/// Centered Arabic UI text helper with HarfBuzz `Advanced` shaping.
+/// Centered Arabic label helper (safe inside shrink-wrapped buttons & rows).
 pub fn ar_center<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
     text(content)
         .font(FONT_UI)
         .shaping(text::Shaping::Advanced)
-        .align_x(Horizontal::Center)
 }
 
-/// Quran Uthmanic text helper with HarfBuzz `Advanced` shaping.
+/// Quran Uthmanic text helper with HarfBuzz `Advanced` shaping (bounded right-aligned).
 pub fn quran_text<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
     text(content)
         .font(FONT_UI)
         .shaping(text::Shaping::Advanced)
+        .width(iced::Length::Fill)
         .align_x(Horizontal::Right)
 }
 
@@ -138,6 +149,7 @@ pub fn hafs_smart_text<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'
     text(content)
         .font(FONT_QURAN)
         .shaping(text::Shaping::Advanced)
+        .width(iced::Length::Fill)
         .align_x(Horizontal::Right)
 }
 

@@ -25,8 +25,8 @@ use iced::{clipboard, time, Background, Border, Color, Element, Length, Subscrip
 
 use crate::mushaf::{mushaf_page_view, PageImageCache};
 use crate::theme::{
-    ar_center, ar_text, bookmark_color_rgb, card_box, list_item_button, pill_button, quran_text,
-    styled_input, surface_box, AyahPalette, FONT_UI,
+    ar_center, ar_right, ar_text, bookmark_color_rgb, card_box, list_item_button, pill_button,
+    quran_text, styled_input, surface_box, AyahPalette, FONT_UI,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1816,11 +1816,10 @@ impl AyahApp {
                     let color = if is_heading { p.accent } else { p.text };
                     let size = if is_heading { 15 } else { 14 };
                     entries_col = entries_col.push(
-                        ar_text(&entry.text)
+                        ar_right(&entry.text)
                             .size(size)
                             .line_height(1.75)
-                            .color(color)
-                            .width(Length::Fill),
+                            .color(color),
                     );
                 }
             }

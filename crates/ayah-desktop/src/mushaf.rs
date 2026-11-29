@@ -7,7 +7,7 @@ use ayah_core::arabic::{
 use ayah_core::assets::mushaf_line_image_path;
 use ayah_core::models::{Bookmark, MushafPageData, MushafRenderMode, ThemeMode, VerseHighlight};
 use ayah_core::quran_repo::QuranRepository;
-use iced::alignment::{Horizontal, Vertical};
+use iced::alignment::Vertical;
 use iced::mouse;
 use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path as CanvasPath};
 use iced::widget::{button, column, container, image, row, scrollable, stack, Space};
@@ -199,13 +199,11 @@ where
     let header = row![
         ar_text(format_juz_label(page.info.part_number))
             .size(13)
-            .color(palette.text_muted)
-            .align_x(Horizontal::Left),
+            .color(palette.text_muted),
         Space::with_width(Length::Fill),
         ar_text(sura_names)
             .size(14)
-            .color(palette.accent)
-            .align_x(Horizontal::Right),
+            .color(palette.accent),
     ]
     .align_y(Vertical::Center)
     .padding([6, 16]);
@@ -325,7 +323,7 @@ where
         .size(13)
         .color(palette.text_muted),
     )
-    .width(Length::Fill)
+    .center_x(Length::Fill)
     .padding([6, 12]);
 
     container(
