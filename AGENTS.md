@@ -22,10 +22,11 @@ AyahDesktop/
 │   │   └── utils.ts            # `cn()`, Western Arabic numeral formatter (`toAr`), time formatting
 │   ├── state/atoms.ts          # Effect Atoms (`bootstrapAtom`, `pageAtomFamily`, `tafsirEntriesAtom`, `searchResultsAtom`)
 │   ├── store/useAyahStore.ts   # Zustand global store (settings, bookmarks, playbackConfig, UI state)
-│   └── components/
-│       ├── MushafView.tsx      # 15-line Mushaf image & reflow renderer, ornaments, RTL touch swipe
-│       ├── Sidebar.tsx         # Right column: Search, Suras, Parts, Bookmarks, Favorites, Notes, Khatmah + Audio dock
-│       ├── TafsirPanel.tsx     # Left column: multi-Tafsir picker/reorder, rich formatting, verse actions
+│   ├── components/
+│   │   ├── MushafView.tsx      # 15-line Mushaf image & reflow renderer, ornaments, RTL touch swipe, context menu triggers
+│   │   ├── VerseContextMenu.tsx # Android-style right-click / long-touch verse menu (bookmarks, play, play until, tafsir, notes)
+│   │   ├── Sidebar.tsx         # Right column: Search, Suras, Parts, Bookmarks, Favorites, Notes, Khatmah + Audio dock
+│   │   ├── TafsirPanel.tsx     # Left column: multi-Tafsir picker/reorder and rich formatted Tafsir content (selectable text)
 │       ├── AudioPlayerBar.tsx  # Right-column audio dock + range/repeat playback engine
 │       ├── PlayUntilDialog.tsx # "تشغيل إلى…" stop-target dialog (page/sura/continuous/custom)
 │       ├── PlaybackConfigDialog.tsx # "إعدادات التلاوة" range + per-verse & per-range repeat dialog
@@ -65,7 +66,7 @@ AyahDesktop/
 
 ## 2. Git & Asset Hygiene Rules
 
-- **Current active branch:** `feat/tauri` (legacy `iced` prototype lives on `master` and is abandoned).
+- **Current active branch:** `feat/tauri` (feature branch that will be merged into `master`).
 - **Commit incrementally** in logical chunks — avoid giant monolithic commits.
 - **Never commit** gitignored / generated / proprietary binaries:
   - `./decompiled/` (decompiled `ayah-7-8-2.apk`, kept locally as reference only)
@@ -99,10 +100,13 @@ Keep these user-specified requirements intact when modifying the UI:
    - **The ONLY way to start a track is via `استماع` (Play) or `تشغيل إلى…` (Play Until) after selecting a verse.** Neither `Space` nor `PlaybackConfigDialog` may start a track when idle.
    - Pressing download on an already-downloaded chapter must **not** interrupt playback — only show the toast `"هذه السورة محمّلة مسبقًا"`.
    - Reciter dropdown is grouped by `category`: `تلاوات` (`quran-hafs`), `التفسير الصوتي` (`ar`), `ترجمة إنجليزية` (`en`).
-4. **Tafsir & Bookmarks (`TafsirPanel.tsx`):**
-   - Multi-Tafsir selection with user-chosen display order (`selected_book_ids`), rich Android-style `emphases` colouring (`{...}` / `﴿...﴾` in accent teal, footnotes muted).
-   - 4-color bookmark popover is viewport-clamped (`fixed`) so it never clips at large font scales, shows linked chapter/verse/page for each slot, and uses 2-step click-outside dismissal (1st click closes popover, 2nd click deselects verse).
-5. **Responsive Sidebars & Touch Support:**
+4. **Verse Context Menu, Tafsir & Text Selection (`VerseContextMenu.tsx`, `TafsirPanel.tsx`, `index.css`):**
+   - Selecting a verse highlights it without auto-opening the Tafsir panel.
+   - Right-clicking or long-touching (420ms) a verse opens `VerseContextMenu` (matching Android Ayah's grouped card menu: header with Surah:Verse, Favorite ★, Copy; Bookmarks card with primary slot + expandable `فاصل آخر…`; Playback card with `تلاوة` & `تشغيل إلى…`; Library card `المكتبة — التفسير ومعاني الكلمات` to open the Tafsir panel; Notes card `الملاحظات` with inline editor).
+   - `TafsirPanel` shows only the multi-Tafsir picker/reorder drawer and formatted Tafsir entries (no verse action properties).
+   - UI text and titles are `user-select: none` globally; **only Tafsir entry text** (and form inputs) is user-selectable.
+5. **Themes, Responsive Sidebars & Touch Support:**
+   - Theme modes: `system` (`النظام`, live `prefers-color-scheme`), `light` (`نهاري`), `dark` (`ليلي`), `darker_night` (`ليلي داكن`).
    - Remember desktop sidebar open/closed preferences in `localStorage` (`ayah_pref_sidebar`, `ayah_pref_tafsir`); collapse into overlay drawers on narrow screens and restore desktop layout when maximized again.
    - **RTL touch swipe** on `MushafView`: swipe right (`dx > 0`) → next page, swipe left (`dx < 0`) → previous page, with damped live drag feedback and synthetic click suppression.
    - Overlay sidebars support swipe-to-dismiss; `@media (pointer: coarse)` enlarges tap targets (`min-height: 42px`) and slider thumbs (`20×20px`).
@@ -118,8 +122,6 @@ Keep these user-specified requirements intact when modifying the UI:
 - **WebKitGTK streaming audio quirks (`AudioPlayerBar.tsx`):**
   - Streaming MP3s over HTTPS often report `duration = 0/NaN/Infinity` initially — always fall back to `track.end_time` from `audio.db`.
   - WebKitGTK resets `currentTime` to `0` on initial stream start — `pendingSeekRef` re-applies the target verse timestamp across `loadedmetadata`, `playing`, and `timeupdate`.
-- **Linux `rodio` / ALSA:**
-  - `rodio` is behind an optional `native-audio` feature on Linux in `crates/ayah-core/Cargo.toml` (Tauri uses HTML5 `<audio>`, not `rodio`).
 - **Native `<select>` on Linux GTK dark mode:**
   - Never use raw `<select>` — GTK renders white-on-white dropdowns in dark themes. Always use our themed `src/components/ui/select.tsx`.
 - **Cargo build speed:**
