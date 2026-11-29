@@ -38,6 +38,16 @@ function RootShell() {
   const toast = useAyahStore((s) => s.toast);
   const hydrate = useAyahStore((s) => s.hydrate);
   const navigate = useNavigate();
+  const [renderedToast, setRenderedToast] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (toast) {
+      setRenderedToast(toast);
+    } else if (renderedToast) {
+      const t = setTimeout(() => setRenderedToast(null), 260);
+      return () => clearTimeout(t);
+    }
+  }, [toast]);
 
   React.useEffect(() => {
     if (AsyncResult.isSuccess(bootResult) && !initialized) {
@@ -87,9 +97,16 @@ function RootShell() {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
-      {toast && (
-        <div className="pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] shadow-xl">
-          {toast}
+      {renderedToast && (
+        <div
+          role="status"
+          className={
+            toast
+              ? "pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 translate-y-0 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] opacity-100 shadow-xl transition-all duration-250 ease-out"
+              : "pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 -translate-y-2 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] opacity-0 shadow-xl transition-all duration-250 ease-out"
+          }
+        >
+          {renderedToast}
         </div>
       )}
       <Outlet />

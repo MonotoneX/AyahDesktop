@@ -324,17 +324,17 @@ export function TafsirPanel({
     <aside
       aria-hidden={!open}
       className={cn(
-        "flex h-full shrink-0 flex-col overflow-hidden bg-[var(--surface)] transition-all duration-200 ease-out",
+        "flex h-full w-[405px] max-w-[90vw] shrink-0 flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] transition-[margin,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
         overlay
           ? cn(
-              "absolute top-0 left-0 bottom-0 z-40 w-[405px] max-w-[90vw] border-r border-[var(--border)] shadow-2xl",
+              "absolute top-0 left-0 bottom-0 z-40 shadow-2xl",
               open
                 ? "translate-x-0 opacity-100"
                 : "-translate-x-full opacity-0 pointer-events-none"
             )
           : open
-            ? "w-[405px] opacity-100 border-r border-[var(--border)]"
-            : "w-0 opacity-0 border-r-0 pointer-events-none"
+            ? "ml-0 translate-x-0 opacity-100"
+            : "-ml-[405px] -translate-x-3 opacity-0 pointer-events-none"
       )}
     >
       <div className="flex h-full w-[405px] max-w-[90vw] flex-col overflow-hidden">

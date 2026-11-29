@@ -130,17 +130,17 @@ export function Sidebar({
     <aside
       aria-hidden={hidden}
       className={cn(
-        "flex h-full shrink-0 flex-col overflow-hidden bg-[var(--surface)] transition-all duration-200 ease-out",
+        "flex h-full w-[335px] max-w-[88vw] shrink-0 flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface)] transition-[margin,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
         overlay
           ? cn(
-              "absolute top-0 right-0 bottom-0 z-40 w-[335px] max-w-[88vw] border-l border-[var(--border)] shadow-2xl",
+              "absolute top-0 right-0 bottom-0 z-40 shadow-2xl",
               hidden
                 ? "translate-x-full opacity-0 pointer-events-none"
                 : "translate-x-0 opacity-100"
             )
           : hidden
-            ? "w-0 opacity-0 border-l-0 pointer-events-none"
-            : "w-[335px] opacity-100 border-l border-[var(--border)]"
+            ? "-mr-[335px] translate-x-3 opacity-0 pointer-events-none"
+            : "mr-0 translate-x-0 opacity-100"
       )}
     >
       <div className="flex h-full w-[335px] max-w-[88vw] flex-col overflow-hidden">
