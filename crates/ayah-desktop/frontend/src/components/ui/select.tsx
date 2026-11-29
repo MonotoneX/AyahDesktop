@@ -7,6 +7,7 @@ export interface SelectOption {
   label: string;
   sublabel?: string;
   badge?: string;
+  group?: string;
 }
 
 interface SelectProps {
@@ -111,41 +112,56 @@ export function Select({
                 لا توجد نتائج
               </div>
             ) : (
-              filtered.map((opt) => {
+              filtered.map((opt, idx) => {
                 const isSelected = opt.value === value;
+                const prevGroup = idx > 0 ? filtered[idx - 1].group : undefined;
+                const showGroupHeader = opt.group && opt.group !== prevGroup;
                 return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => {
-                      onChange(opt.value);
-                      setOpen(false);
-                      setQuery("");
-                    }}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-right text-[0.86rem] transition-colors cursor-pointer",
-                      isSelected
-                        ? "bg-[var(--accent-soft)] text-[var(--accent)] font-semibold"
-                        : "text-[var(--text)] hover:bg-[var(--surface-alt)]"
+                  <React.Fragment key={opt.value}>
+                    {showGroupHeader && (
+                      <div
+                        className={cn(
+                          "px-2.5 pt-2 pb-1 text-[0.74rem] font-bold text-[var(--accent)]",
+                          idx > 0 && "mt-1 border-t border-[var(--border)]"
+                        )}
+                      >
+                        {opt.group}
+                      </div>
                     )}
-                  >
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate">{opt.label}</span>
-                      {opt.sublabel && (
-                        <span className="truncate text-[0.76rem] text-[var(--text-muted)]">
-                          {opt.sublabel}
-                        </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange(opt.value);
+                        setOpen(false);
+                        setQuery("");
+                      }}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-right text-[0.86rem] transition-colors cursor-pointer",
+                        isSelected
+                          ? "bg-[var(--accent-soft)] text-[var(--accent)] font-semibold"
+                          : "text-[var(--text)] hover:bg-[var(--surface-alt)]"
                       )}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {opt.badge && (
-                        <span className="rounded-md bg-[var(--surface-alt)] px-1.5 py-0.5 text-[0.72rem] text-[var(--text-muted)]">
-                          {opt.badge}
-                        </span>
-                      )}
-                      {isSelected && <Check className="h-4 w-4 text-[var(--accent)]" />}
-                    </div>
-                  </button>
+                    >
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate">{opt.label}</span>
+                        {opt.sublabel && (
+                          <span className="truncate text-[0.76rem] text-[var(--text-muted)]">
+                            {opt.sublabel}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {opt.badge && (
+                          <span className="rounded-md bg-[var(--surface-alt)] px-1.5 py-0.5 text-[0.72rem] text-[var(--text-muted)]">
+                            {opt.badge}
+                          </span>
+                        )}
+                        {isSelected && (
+                          <Check className="h-4 w-4 text-[var(--accent)]" />
+                        )}
+                      </div>
+                    </button>
+                  </React.Fragment>
                 );
               })
             )}

@@ -196,6 +196,10 @@ export function AudioPlayerBar({
 
   const handleDownloadChapter = async () => {
     if (isDownloadingAudio || !activeChapter) return;
+    if (isLocalAudio) {
+      showToast("هذه السورة محمّلة مسبقًا");
+      return;
+    }
     setAudioState({ isDownloadingAudio: true });
     showToast(`جاري تحميل سورة ${chapterName(activeChapter)}...`);
     try {
@@ -294,11 +298,31 @@ export function AudioPlayerBar({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const reciterOptions = reciters.map((r) => ({
-    value: r.reciter_id,
-    label: r.ar_title,
-    sublabel: r.ar_subtitle || undefined,
-  }));
+  const categoryOrder: Record<string, number> = {
+    "quran-hafs": 0,
+    ar: 1,
+    en: 2,
+  };
+  const categoryLabel = (cat: string) => {
+    if (cat === "quran-hafs") return "تلاوات";
+    if (cat === "ar") return "التفسير الصوتي";
+    if (cat === "en") return "ترجمة إنجليزية";
+    return cat || "أخرى";
+  };
+
+  const reciterOptions = [...reciters]
+    .sort((a, b) => {
+      const ca = categoryOrder[a.category] ?? 99;
+      const cb = categoryOrder[b.category] ?? 99;
+      if (ca !== cb) return ca - cb;
+      return a.ar_title.localeCompare(b.ar_title, "ar");
+    })
+    .map((r) => ({
+      value: r.reciter_id,
+      label: r.ar_title,
+      sublabel: r.ar_subtitle || undefined,
+      group: categoryLabel(r.category),
+    }));
 
   const effectiveDuration =
     Number.isFinite(duration) && duration > 0 ? duration : trackEndTime;

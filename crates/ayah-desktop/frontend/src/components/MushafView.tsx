@@ -5,6 +5,8 @@ import verseMarkerLight from "@/assets/ornaments/verse_marker_light.png";
 import verseMarkerDark from "@/assets/ornaments/verse_marker_dark.png";
 import pageMarkerLight from "@/assets/ornaments/page_marker_light.png";
 import pageMarkerDark from "@/assets/ornaments/page_marker_dark.png";
+import chapterHeaderLight from "@/assets/ornaments/chapter_header_light.png";
+import chapterHeaderDark from "@/assets/ornaments/chapter_header_dark.png";
 import { assetBaseUrl, type MushafPageData } from "@/lib/tauri";
 import { cn, toAr } from "@/lib/utils";
 import { pageAtomFamily } from "@/state/atoms";
@@ -58,6 +60,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
   const isDark = theme === "dark" || theme === "darker_night";
   const verseMarkerImg = isDark ? verseMarkerDark : verseMarkerLight;
   const pageMarkerImg = isDark ? pageMarkerDark : pageMarkerLight;
+  const chapterHeaderImg = isDark ? chapterHeaderDark : chapterHeaderLight;
 
   const baseUrl = assetBaseUrl();
   const suraNames = pageData.chapters
@@ -134,7 +137,8 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                           cur === hl.verse_id ? null : cur
                         )
                       }
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         const v = pageData.verses.find(
                           (x) => x.verse_id === hl.verse_id
                         );
@@ -173,6 +177,16 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                   );
                 })}
 
+                {/* Authentic Surah Header Ornate Banner Frame (behind the line PNG calligraphy) */}
+                {lineHeaders.length > 0 && (
+                  <img
+                    src={chapterHeaderImg}
+                    alt=""
+                    draggable={false}
+                    className="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain opacity-95"
+                  />
+                )}
+
                 {/* Native aspect-ratio Mushaf line PNG */}
                 <img
                   src={`${baseUrl}/quran-images/${pageData.info.number}/${lineIdx + 1}.png`}
@@ -181,28 +195,9 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                   className="mushaf-line-img pointer-events-none relative z-20 block h-full w-full object-contain"
                 />
 
-                {/* Authentic Surah header calligraphy (QuranTitles) */}
-                {lineHeaders.map((chHdr, idx) => {
-                  const ch = chapterByNum(chHdr.chapter_number);
-                  if (!ch?.title_code_point) return null;
-                  return (
-                    <span
-                      key={`hdr-${idx}`}
-                      className="font-titles pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap leading-none text-[var(--ink-color)]"
-                      style={{
-                        left: `${chHdr.center_x * 100}%`,
-                        top: `${chHdr.center_y * 100}%`,
-                        fontSize: `${lineHeightPx * 1.12}px`,
-                      }}
-                    >
-                      {ch.title_code_point}
-                    </span>
-                  );
-                })}
-
-                {/* Authentic Verse Number Rosette Ornament + QuranNumbers glyph */}
+                {/* Authentic Compact Verse Number Rosette Ornament + QuranNumbers glyph */}
                 {lineMarkers.map((v) => {
-                  const markerSize = lineHeightPx * 0.72;
+                  const markerSize = lineHeightPx * 0.50;
                   return (
                     <span
                       key={`mk-${v.verse_id}`}
@@ -222,7 +217,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                       />
                       <span
                         className="font-numbers relative z-10 whitespace-nowrap leading-none text-[var(--ink-color)]"
-                        style={{ fontSize: `${lineHeightPx * 0.44}px` }}
+                        style={{ fontSize: `${lineHeightPx * 0.32}px` }}
                       >
                         {v.marker_code_point}
                       </span>
@@ -252,7 +247,10 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                 )}
                 <button
                   type="button"
-                  onClick={() => selectVerse(v)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    selectVerse(v);
+                  }}
                   style={{ fontSize: "calc(25px * var(--font-scale))" }}
                   className={cn(
                     "font-quran w-full cursor-pointer rounded-xl border border-transparent px-3.5 py-2.5 text-right leading-[2.1] text-[var(--text)] transition-colors hover:bg-[var(--surface-alt)]",
@@ -301,12 +299,16 @@ interface MushafViewProps {
 
 export function MushafView({ pageNumber }: MushafViewProps) {
   const dualPage = useAyahStore((s) => s.settings.dual_page);
+  const selectVerse = useAyahStore((s) => s.selectVerse);
   const rightNum =
     dualPage && pageNumber % 2 === 0 ? Math.max(1, pageNumber - 1) : pageNumber;
   const leftNum = dualPage && rightNum < 604 ? rightNum + 1 : null;
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 items-start justify-center overflow-y-auto overflow-x-auto px-5 py-5">
+    <section
+      onClick={() => selectVerse(null)}
+      className="flex min-h-0 min-w-0 flex-1 items-start justify-center overflow-y-auto overflow-x-auto px-5 py-5"
+    >
       <div className="flex flex-wrap items-start justify-center gap-5 pb-6">
         <MushafPageCard pageNumber={rightNum} dualPage={dualPage} />
         {leftNum && <MushafPageCard pageNumber={leftNum} dualPage={dualPage} />}

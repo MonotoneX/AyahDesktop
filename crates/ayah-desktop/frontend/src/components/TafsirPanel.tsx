@@ -37,6 +37,7 @@ export function TafsirPanel({ currentPage }: TafsirPanelProps) {
   const chapters = useAyahStore((s) => s.chapters);
   const selectedBookIds = useAyahStore((s) => s.settings.selected_book_ids);
   const selectedVerse = useAyahStore((s) => s.selectedVerse);
+  const bookmarks = useAyahStore((s) => s.bookmarks);
   const favorites = useAyahStore((s) => s.favorites);
   const notes = useAyahStore((s) => s.notes);
 
@@ -51,9 +52,29 @@ export function TafsirPanel({ currentPage }: TafsirPanelProps) {
 
   const [booksManagerOpen, setBooksManagerOpen] = React.useState(false);
   const [bmMenuOpen, setBmMenuOpen] = React.useState(false);
+  const bmMenuRef = React.useRef<HTMLDivElement>(null);
   const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
   const [noteDraft, setNoteDraft] = React.useState("");
   const [reloadVersion, setReloadVersion] = React.useState(0);
+
+  // Dismiss bookmark chooser dropdown on clicking empty space or pressing Escape
+  React.useEffect(() => {
+    if (!bmMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (bmMenuRef.current && !bmMenuRef.current.contains(e.target as Node)) {
+        setBmMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setBmMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [bmMenuOpen]);
 
   const setTafsirQuery = useAtomSet(tafsirQueryAtom);
   const tafsirResult = useAtomValue(tafsirEntriesAtom);
@@ -330,7 +351,7 @@ export function TafsirPanel({ currentPage }: TafsirPanelProps) {
               </Button>
 
               {/* Bookmark slot picker button */}
-              <div className="relative">
+              <div ref={bmMenuRef} className="relative">
                 <Button
                   size="sm"
                   onClick={() => setBmMenuOpen((v) => !v)}
@@ -340,23 +361,37 @@ export function TafsirPanel({ currentPage }: TafsirPanelProps) {
                   <ChevronDown className="h-3 w-3" />
                 </Button>
                 {bmMenuOpen && (
-                  <div className="absolute right-0 top-full z-40 mt-1.5 w-44 rounded-xl border border-[var(--border)] bg-[var(--popover)] p-1.5 shadow-xl">
-                    {BOOKMARK_SLOTS.map((slot) => (
-                      <button
-                        key={slot.color}
-                        type="button"
-                        onClick={() => assignBookmark(slot.color, slot.label)}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-right text-[0.83rem] text-[var(--text)] hover:bg-[var(--surface-alt)]"
-                      >
-                        <span
-                          className={cn(
-                            "h-3 w-3 shrink-0 rounded-full",
-                            slot.dotClass
-                          )}
-                        />
-                        <span>{slot.label}</span>
-                      </button>
-                    ))}
+                  <div className="absolute right-0 top-full z-40 mt-1.5 w-60 rounded-xl border border-[var(--border)] bg-[var(--popover)] p-1.5 shadow-xl">
+                    {BOOKMARK_SLOTS.map((slot) => {
+                      const existing = bookmarks.find(
+                        (b) => b.color === slot.color
+                      );
+                      return (
+                        <button
+                          key={slot.color}
+                          type="button"
+                          onClick={() => assignBookmark(slot.color, slot.label)}
+                          className="flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-right transition-colors hover:bg-[var(--surface-alt)]"
+                        >
+                          <span
+                            className={cn(
+                              "mt-1 h-3 w-3 shrink-0 rounded-full",
+                              slot.dotClass
+                            )}
+                          />
+                          <div className="flex min-w-0 flex-1 flex-col">
+                            <span className="text-[0.83rem] font-semibold text-[var(--text)]">
+                              {slot.label}
+                            </span>
+                            <span className="truncate text-[0.72rem] text-[var(--text-muted)]">
+                              {existing
+                                ? `سورة ${chapterName(existing.chapter_number)} • آية ${toAr(existing.verse_number)} • ص ${toAr(existing.page_number)}`
+                                : "غير مرتبط"}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
