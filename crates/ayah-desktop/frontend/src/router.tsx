@@ -10,7 +10,15 @@ import {
 } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { BookOpen, ChevronLeft, ChevronRight, Menu, Settings } from "lucide-react";
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  FileText,
+  Menu,
+  Settings,
+} from "lucide-react";
 import { AudioPlayerBar } from "@/components/AudioPlayerBar";
 import { MushafView } from "@/components/MushafView";
 import { SettingsDialog } from "@/components/SettingsDialog";
@@ -245,7 +253,7 @@ function ReaderPage() {
               className="h-8 w-14 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] text-center text-[0.9rem] font-bold focus:border-[var(--accent)] focus:outline-none"
             />
             <span className="text-[0.82rem] text-[var(--text-muted)]">
-              من ٦٠٤
+              من 604
             </span>
           </form>
           <Button
@@ -258,8 +266,21 @@ function ReaderPage() {
           </Button>
         </div>
 
-        {/* Left Controls: Tafsir & Settings */}
+        {/* Left Controls: Single/Double Page Toggle, Tafsir & Settings */}
         <div className="flex items-center gap-2">
+          <Button
+            variant={settings.dual_page ? "accent" : "default"}
+            size="sm"
+            onClick={() => updateSettings({ dual_page: !settings.dual_page })}
+            title="التبديل بين عرض صفحة واحدة أو صفحتين"
+          >
+            {settings.dual_page ? (
+              <Columns2 className="h-4 w-4" />
+            ) : (
+              <FileText className="h-4 w-4" />
+            )}
+            {settings.dual_page ? "صفحتان" : "صفحة"}
+          </Button>
           <Button
             variant={tafsirOpen ? "accent" : "default"}
             size="sm"
@@ -279,29 +300,28 @@ function ReaderPage() {
         </div>
       </header>
 
-      {/* Main 3-Pane RTL Workspace */}
+      {/* Main 3-Pane RTL Workspace (Audio Player docked in lower Right Column!) */}
       <main className="flex min-h-0 flex-1 overflow-hidden">
-        {sidebarOpen && (
-          <Sidebar
-            currentPage={pageNumber}
-            currentPageChapters={pageData?.info.chapter_numbers ?? []}
-            onGoToPage={goToPage}
-            searchInputRef={searchInputRef}
-          />
-        )}
+        <Sidebar
+          hidden={!sidebarOpen}
+          currentPage={pageNumber}
+          currentPageChapters={pageData?.info.chapter_numbers ?? []}
+          onGoToPage={goToPage}
+          searchInputRef={searchInputRef}
+          footer={
+            <AudioPlayerBar
+              currentPage={pageNumber}
+              currentPageFirstChapter={firstCh?.number ?? 1}
+              currentPageFirstVerseId={pageData?.verses?.[0]?.verse_id ?? null}
+              onGoToPage={(p) => goToPage(p)}
+            />
+          }
+        />
 
         <MushafView pageNumber={pageNumber} />
 
         {tafsirOpen && <TafsirPanel currentPage={pageNumber} />}
       </main>
-
-      {/* Bottom Streaming + Local Audio Player */}
-      <AudioPlayerBar
-        currentPage={pageNumber}
-        currentPageFirstChapter={firstCh?.number ?? 1}
-        currentPageFirstVerseId={pageData?.verses?.[0]?.verse_id ?? null}
-        onGoToPage={(p) => goToPage(p)}
-      />
     </>
   );
 }

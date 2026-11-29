@@ -10,7 +10,6 @@ import {
   Square,
 } from "lucide-react";
 import {
-  assetBaseUrl,
   type AudioStreamInfo,
   type MushafPageData,
   tauriInvoke,
@@ -28,6 +27,11 @@ interface AudioPlayerBarProps {
   onGoToPage: (page: number) => void;
 }
 
+/**
+ * Compact Audio Player Dock positioned in the lower section of the Right Column.
+ * - Streams directly over HTTPS OR plays locally downloaded MP3s via loopback HTTP Range server
+ * - Uses `track.end_time` from `audio.db` whenever `<audio>.duration` is unavailable/Infinity
+ */
 export function AudioPlayerBar({
   currentPage,
   currentPageFirstChapter,
@@ -58,14 +62,16 @@ export function AudioPlayerBar({
 
   const [currentTime, setCurrentTime] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
-  const [statusText, setStatusText] = React.useState("جاهز للتلاوة المباشرة");
+  const [trackEndTime, setTrackEndTime] = React.useState(0);
+  const [statusText, setStatusText] = React.useState("جاهز للتلاوة");
 
-  const activeChapter = playingChapter ?? selectedVerse?.chapter_number ?? currentPageFirstChapter;
+  const activeChapter =
+    playingChapter ?? selectedVerse?.chapter_number ?? currentPageFirstChapter;
 
   const chapterName = (num: number) =>
     chapters.find((c) => c.number === num)?.arabic_title ?? "";
 
-  // Check if activeChapter is already downloaded locally whenever chapter or reciter changes
+  // Check download status & metadata duration when chapter or reciter changes
   React.useEffect(() => {
     if (!selectedReciterId || !activeChapter) return;
     let cancelled = false;
@@ -76,6 +82,9 @@ export function AudioPlayerBar({
       .then((info) => {
         if (!cancelled) {
           setAudioState({ isLocalAudio: info.is_downloaded });
+          if (info.track.end_time > 0) {
+            setTrackEndTime(info.track.end_time);
+          }
         }
       })
       .catch(() => {});
@@ -85,23 +94,20 @@ export function AudioPlayerBar({
   }, [selectedReciterId, activeChapter, setAudioState]);
 
   const resolveAudioSrc = (info: AudioStreamInfo): string => {
+    // Local files are served from our loopback http://127.0.0.1:<port>/audio-cache/... server
+    // so WebKitGTK/GStreamer plays and seeks them natively!
     if (info.is_downloaded && info.local_path_url) {
-      return `${assetBaseUrl()}/${info.local_path_url}`;
+      return info.local_path_url;
     }
     return info.stream_url;
   };
 
-  /**
-   * Starts streaming (or playing locally cached MP3) for a chapter and reliably
-   * seeks to `targetVerseId`'s exact start timestamp even on the very first play
-   * (works around WebKitGTK/GStreamer resetting `currentTime` during initial stream open).
-   */
   const startPlayback = React.useCallback(
     async (chapterNum: number, targetVerseId: number | null) => {
       const el = audioRef.current;
       if (!el) return;
 
-      setStatusText("جاري الاتصال بالتلاوة...");
+      setStatusText("جاري الاتصال...");
       try {
         const info = await tauriInvoke<AudioStreamInfo>("get_audio_stream", {
           reciterId: selectedReciterId,
@@ -109,6 +115,11 @@ export function AudioPlayerBar({
         });
 
         const src = resolveAudioSrc(info);
+        if (info.track.end_time > 0) {
+          setTrackEndTime(info.track.end_time);
+          setDuration(info.track.end_time);
+        }
+
         let startSecs = info.track.start_time || 0;
         if (targetVerseId != null) {
           const match = info.timings.find((t) => t.verse_id === targetVerseId);
@@ -126,30 +137,39 @@ export function AudioPlayerBar({
         if (sameSource) {
           pendingSeekRef.current = null;
           el.currentTime = Math.max(0, startSecs);
+          setCurrentTime(Math.max(0, startSecs));
           await el.play();
         } else {
-          // Arm pending seek so loadeddata/canplay/playing enforces exact startSecs
           pendingSeekRef.current = startSecs > 0.05 ? startSecs : null;
           el.pause();
           el.src = src;
           el.load();
 
-          await new Promise<void>((resolve) => {
-            const done = () => {
-              el.removeEventListener("canplay", done);
-              el.removeEventListener("loadeddata", done);
+          await new Promise<void>((resolve, reject) => {
+            const onReady = () => {
+              cleanup();
               resolve();
             };
-            el.addEventListener("canplay", done, { once: true });
-            el.addEventListener("loadeddata", done, { once: true });
+            const onErr = () => {
+              cleanup();
+              reject(new Error("تعذر فتح ملف الصوت"));
+            };
+            const cleanup = () => {
+              el.removeEventListener("canplay", onReady);
+              el.removeEventListener("loadeddata", onReady);
+              el.removeEventListener("error", onErr);
+            };
+            el.addEventListener("canplay", onReady, { once: true });
+            el.addEventListener("loadeddata", onReady, { once: true });
+            el.addEventListener("error", onErr, { once: true });
           });
 
           if (pendingSeekRef.current != null) {
             el.currentTime = pendingSeekRef.current;
+            setCurrentTime(pendingSeekRef.current);
           }
           await el.play();
 
-          // Re-verify once playback begins in case GStreamer reset position to 0
           if (
             pendingSeekRef.current != null &&
             Math.abs(el.currentTime - pendingSeekRef.current) > 0.6
@@ -159,17 +179,16 @@ export function AudioPlayerBar({
         }
 
         setStatusText(
-          `${info.is_downloaded ? "تشغيل محلي" : "بث مباشر"} • سورة ${chapterName(chapterNum)}`
+          `${info.is_downloaded ? "محلي" : "بث مباشر"} • سورة ${chapterName(chapterNum)}`
         );
       } catch (err) {
         showToast(`تعذر تشغيل التلاوة: ${err}`);
-        setStatusText("جاهز للتلاوة المباشرة");
+        setStatusText("جاهز للتلاوة");
       }
     },
     [selectedReciterId, setAudioState, showToast, chapters]
   );
 
-  // React to external play requests (e.g. clicking "استماع" on a verse in TafsirPanel)
   React.useEffect(() => {
     if (!playRequest) return;
     void startPlayback(playRequest.chapterNumber, playRequest.targetVerseId);
@@ -178,7 +197,7 @@ export function AudioPlayerBar({
   const handleDownloadChapter = async () => {
     if (isDownloadingAudio || !activeChapter) return;
     setAudioState({ isDownloadingAudio: true });
-    showToast(`جاري تحميل سورة ${chapterName(activeChapter)} للاستماع المحلي...`);
+    showToast(`جاري تحميل سورة ${chapterName(activeChapter)}...`);
     try {
       const info = await tauriInvoke<AudioStreamInfo>("download_chapter_audio", {
         reciterId: selectedReciterId,
@@ -189,15 +208,16 @@ export function AudioPlayerBar({
         isDownloadingAudio: false,
         activeTimings: info.timings,
       });
+      if (info.track.end_time > 0) setTrackEndTime(info.track.end_time);
       showToast(`تم تحميل سورة ${chapterName(activeChapter)} بنجاح`);
 
-      // If currently playing this chapter over network, seamlessly switch to local file at same time
+      // Seamlessly switch to local playback if currently playing this chapter
       const el = audioRef.current;
       if (el && playingChapter === activeChapter && info.local_path_url) {
         const resumeAt = el.currentTime;
         const wasPlaying = !el.paused;
         pendingSeekRef.current = resumeAt > 0.05 ? resumeAt : null;
-        el.src = `${assetBaseUrl()}/${info.local_path_url}`;
+        el.src = info.local_path_url;
         el.load();
         if (wasPlaying) {
           await new Promise<void>((resolve) => {
@@ -206,7 +226,7 @@ export function AudioPlayerBar({
           if (pendingSeekRef.current != null) el.currentTime = pendingSeekRef.current;
           await el.play();
         }
-        setStatusText(`تشغيل محلي • سورة ${chapterName(activeChapter)}`);
+        setStatusText(`محلي • سورة ${chapterName(activeChapter)}`);
       }
     } catch (err) {
       setAudioState({ isDownloadingAudio: false });
@@ -241,7 +261,7 @@ export function AudioPlayerBar({
       playingVerseId: null,
       isPlaying: false,
     });
-    setStatusText("جاهز للتلاوة المباشرة");
+    setStatusText("جاهز للتلاوة");
   };
 
   const seekRelativeVerse = (delta: number) => {
@@ -261,7 +281,6 @@ export function AudioPlayerBar({
     }
   };
 
-  // Spacebar shortcut for play/pause
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = document.activeElement?.tagName;
@@ -281,127 +300,127 @@ export function AudioPlayerBar({
     sublabel: r.ar_subtitle || undefined,
   }));
 
+  const effectiveDuration =
+    Number.isFinite(duration) && duration > 0 ? duration : trackEndTime;
+
   return (
-    <footer className="flex shrink-0 items-center gap-4 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-2">
-      {/* Custom Searchable Reciter Select (opens upward, themed cleanly!) */}
-      <div className="flex w-[280px] shrink-0 items-center gap-2">
-        <span className="shrink-0 text-[0.82rem] text-[var(--text-muted)]">
-          القارئ:
-        </span>
-        <Select
-          value={selectedReciterId}
-          options={reciterOptions}
-          direction="up"
-          searchable
-          searchPlaceholder="ابحث عن قارئ..."
-          onChange={(id) => {
-            updateSettings({ selected_reciter_id: id });
-            if (isPlaying && playingChapter) {
-              void startPlayback(playingChapter, playingVerseId);
-            }
-          }}
-        />
-      </div>
-
-      {/* Download Chapter for Local Playback */}
-      <Button
-        variant={isLocalAudio ? "secondary" : "default"}
-        size="sm"
-        disabled={isDownloadingAudio}
-        onClick={handleDownloadChapter}
-        title={
-          isLocalAudio
-            ? "هذه السورة محمّلة محليًا وتُشغّل بدون إنترنت"
-            : "تحميل هذه السورة للتشغيل المحلي بدون إنترنت"
-        }
-        className="shrink-0"
-      >
-        {isDownloadingAudio ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : isLocalAudio ? (
-          <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent)]" />
-        ) : (
-          <Download className="h-3.5 w-3.5" />
-        )}
-        <span>{isLocalAudio ? "محمّلة محليًا" : "تحميل السورة"}</span>
-      </Button>
-
-      {/* Playback Controls */}
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          variant="secondary"
-          size="icon"
-          className="h-9 w-9 rounded-full"
-          onClick={() => seekRelativeVerse(-1)}
-          title="الآية السابقة"
-        >
-          <SkipForward className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="accent"
-          size="icon"
-          className="h-10 w-10 rounded-full"
-          onClick={handleTogglePlayPause}
-          title="تشغيل / إيقاف مؤقت (Space)"
-        >
-          {isPlaying ? (
-            <Pause className="h-4 w-4 fill-current" />
-          ) : (
-            <Play className="h-4 w-4 fill-current" />
-          )}
-        </Button>
-        <Button
-          variant="secondary"
-          size="icon"
-          className="h-9 w-9 rounded-full"
-          onClick={handleStop}
-          title="إيقاف"
-        >
-          <Square className="h-3.5 w-3.5 fill-current" />
-        </Button>
-        <Button
-          variant="secondary"
-          size="icon"
-          className="h-9 w-9 rounded-full"
-          onClick={() => seekRelativeVerse(1)}
-          title="الآية التالية"
-        >
-          <SkipBack className="h-4 w-4" />
-        </Button>
-      </div>
-
-      {/* Progress & Status */}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[0.8rem] text-[var(--text-muted)]">
-          {statusText}
-        </span>
-        <div className="flex items-center gap-2.5" dir="ltr">
-          <span className="w-10 text-center text-[0.76rem] text-[var(--text-muted)]">
-            {formatTime(currentTime)}
-          </span>
-          <Slider
-            min={0}
-            max={duration || 100}
-            step={0.1}
-            value={currentTime}
-            className="flex-1"
-            onChange={(e) => {
-              isSeekingRef.current = true;
-              setCurrentTime(Number(e.target.value));
-            }}
-            onMouseUp={(e) => {
-              const val = Number((e.target as HTMLInputElement).value);
-              if (audioRef.current) {
-                pendingSeekRef.current = null;
-                audioRef.current.currentTime = val;
+    <div className="flex shrink-0 flex-col gap-2 border-t border-[var(--border)] bg-[var(--surface-alt)]/55 px-3 py-2.5">
+      {/* Reciter selector + Download button */}
+      <div className="flex items-center gap-1.5">
+        <div className="min-w-0 flex-1">
+          <Select
+            value={selectedReciterId}
+            options={reciterOptions}
+            direction="up"
+            searchable
+            searchPlaceholder="ابحث عن قارئ..."
+            onChange={(id) => {
+              updateSettings({ selected_reciter_id: id });
+              if (isPlaying && playingChapter) {
+                void startPlayback(playingChapter, playingVerseId);
               }
-              isSeekingRef.current = false;
             }}
           />
-          <span className="w-10 text-center text-[0.76rem] text-[var(--text-muted)]">
-            {formatTime(duration)}
-          </span>
         </div>
+        <Button
+          variant={isLocalAudio ? "secondary" : "default"}
+          size="icon"
+          disabled={isDownloadingAudio}
+          onClick={handleDownloadChapter}
+          title={
+            isLocalAudio
+              ? "السورة محمّلة محليًا"
+              : `تحميل سورة ${chapterName(activeChapter)} للاستماع المحلي`
+          }
+          className="h-9 w-9 shrink-0"
+        >
+          {isDownloadingAudio ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : isLocalAudio ? (
+            <CheckCircle2 className="h-4 w-4 text-[var(--accent)]" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+        </Button>
+      </div>
+
+      {/* Controls + Status */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 rounded-full"
+            onClick={() => seekRelativeVerse(-1)}
+            title="الآية السابقة"
+          >
+            <SkipForward className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="accent"
+            size="icon"
+            className="h-9 w-9 rounded-full"
+            onClick={handleTogglePlayPause}
+            title="تشغيل / إيقاف مؤقت (Space)"
+          >
+            {isPlaying ? (
+              <Pause className="h-4 w-4 fill-current" />
+            ) : (
+              <Play className="h-4 w-4 fill-current" />
+            )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 rounded-full"
+            onClick={handleStop}
+            title="إيقاف"
+          >
+            <Square className="h-3.5 w-3.5 fill-current" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 rounded-full"
+            onClick={() => seekRelativeVerse(1)}
+            title="الآية التالية"
+          >
+            <SkipBack className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+
+        <span className="truncate text-[0.76rem] font-medium text-[var(--text-muted)]">
+          {statusText}
+        </span>
+      </div>
+
+      {/* Progress / Seek Bar with accurate total duration */}
+      <div className="flex items-center gap-2" dir="ltr">
+        <span className="w-10 text-center text-[0.72rem] tabular-nums text-[var(--text-muted)]">
+          {formatTime(currentTime)}
+        </span>
+        <Slider
+          min={0}
+          max={effectiveDuration || 100}
+          step={0.1}
+          value={Math.min(currentTime, effectiveDuration || currentTime)}
+          className="flex-1"
+          onChange={(e) => {
+            isSeekingRef.current = true;
+            setCurrentTime(Number(e.target.value));
+          }}
+          onMouseUp={(e) => {
+            const val = Number((e.target as HTMLInputElement).value);
+            if (audioRef.current) {
+              pendingSeekRef.current = null;
+              audioRef.current.currentTime = val;
+            }
+            isSeekingRef.current = false;
+          }}
+        />
+        <span className="w-10 text-center text-[0.72rem] tabular-nums text-[var(--text-muted)]">
+          {formatTime(effectiveDuration)}
+        </span>
       </div>
 
       <audio
@@ -409,9 +428,17 @@ export function AudioPlayerBar({
         preload="metadata"
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
-          setDuration(el.duration || 0);
+          if (Number.isFinite(el.duration) && el.duration > 0) {
+            setDuration(el.duration);
+          }
           if (pendingSeekRef.current != null) {
             el.currentTime = pendingSeekRef.current;
+          }
+        }}
+        onDurationChange={(e) => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) {
+            setDuration(d);
           }
         }}
         onPlaying={(e) => {
@@ -467,6 +494,6 @@ export function AudioPlayerBar({
           }
         }}
       />
-    </footer>
+    </div>
   );
 }

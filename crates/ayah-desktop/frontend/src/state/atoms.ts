@@ -42,30 +42,44 @@ export const searchResultsAtom = Atom.make((get) => {
 });
 
 export interface TafsirQuery {
-  bookId: string;
+  bookIds: string[];
   verseId: number | null;
   pageNumber: number;
   version: number;
 }
 
-/** Writable Effect atom driving the reactive Tafsir query. */
+export interface TafsirBookSection {
+  bookId: string;
+  entries: BookEntry[];
+}
+
+/** Writable Effect atom driving reactive multi-Tafsir queries in user-chosen order. */
 export const tafsirQueryAtom = Atom.make<TafsirQuery>({
-  bookId: "ar-mokhtasar",
+  bookIds: ["ar-mokhtasar"],
   verseId: null,
   pageNumber: 1,
   version: 0,
 });
 
-/** Derived async Effect atom loading Tafsir entries for the active book + verse/page. */
+/** Derived async Effect atom loading all selected Tafsir books in order. */
 export const tafsirEntriesAtom = Atom.make((get) => {
   const q = get(tafsirQueryAtom);
-  return Effect.tryPromise({
-    try: () =>
-      tauriInvoke<BookEntry[]>("get_tafsir", {
-        bookId: q.bookId,
-        verseId: q.verseId,
-        pageNumber: q.pageNumber,
-      }),
-    catch: (err) => new Error(String(err)),
-  });
+  if (q.bookIds.length === 0) {
+    return Effect.succeed<TafsirBookSection[]>([]);
+  }
+  return Effect.all(
+    q.bookIds.map((bookId) =>
+      Effect.tryPromise({
+        try: async () => {
+          const entries = await tauriInvoke<BookEntry[]>("get_tafsir", {
+            bookId,
+            verseId: q.verseId,
+            pageNumber: q.pageNumber,
+          });
+          return { bookId, entries };
+        },
+        catch: (err) => new Error(String(err)),
+      })
+    )
+  );
 });

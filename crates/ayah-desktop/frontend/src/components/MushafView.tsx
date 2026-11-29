@@ -1,6 +1,10 @@
 import * as React from "react";
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import verseMarkerLight from "@/assets/ornaments/verse_marker_light.png";
+import verseMarkerDark from "@/assets/ornaments/verse_marker_dark.png";
+import pageMarkerLight from "@/assets/ornaments/page_marker_light.png";
+import pageMarkerDark from "@/assets/ornaments/page_marker_dark.png";
 import { assetBaseUrl, type MushafPageData } from "@/lib/tauri";
 import { cn, toAr } from "@/lib/utils";
 import { pageAtomFamily } from "@/state/atoms";
@@ -14,6 +18,7 @@ interface MushafPageCardProps {
 function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
   const pageResult = useAtomValue(pageAtomFamily(pageNumber));
   const chapters = useAyahStore((s) => s.chapters);
+  const theme = useAyahStore((s) => s.settings.theme);
   const renderMode = useAyahStore((s) => s.settings.render_mode);
   const mushafZoom = useAyahStore((s) => s.settings.mushaf_zoom || 1);
   const selectedVerse = useAyahStore((s) => s.selectedVerse);
@@ -23,6 +28,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
 
   const gridRef = React.useRef<HTMLDivElement>(null);
   const [lineHeightPx, setLineHeightPx] = React.useState(38);
+  const [hoveredVerseId, setHoveredVerseId] = React.useState<number | null>(null);
 
   const pageData: MushafPageData | null = AsyncResult.isSuccess(pageResult)
     ? pageResult.value
@@ -49,6 +55,10 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
     );
   }
 
+  const isDark = theme === "dark" || theme === "darker_night";
+  const verseMarkerImg = isDark ? verseMarkerDark : verseMarkerLight;
+  const pageMarkerImg = isDark ? pageMarkerDark : pageMarkerLight;
+
   const baseUrl = assetBaseUrl();
   const suraNames = pageData.chapters
     .map((c) => `سورة ${c.arabic_title}`)
@@ -63,8 +73,6 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
 
   const chapterByNum = (num: number) => chapters.find((c) => c.number === num);
 
-  // Generous readable page width scaled by mushafZoom — NEVER stretched because
-  // height follows exact 1440 / 3480 native aspect ratio and stage scrolls smoothly.
   const baseWidthPx = dualPage ? 480 : 580;
   const targetWidthPx = Math.round(baseWidthPx * mushafZoom);
 
@@ -90,6 +98,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
           ref={gridRef}
           className="relative grid w-full select-none grid-rows-15"
           style={{ aspectRatio: "1440 / 3480" }}
+          onMouseLeave={() => setHoveredVerseId(null)}
         >
           {Array.from({ length: 15 }, (_, lineIdx) => {
             const lineHls = pageData.highlights.filter((h) => h.line === lineIdx);
@@ -106,10 +115,11 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
 
             return (
               <div key={lineIdx} className="relative h-full w-full overflow-visible">
-                {/* Clickable verse highlight bands */}
+                {/* Clickable verse highlight bands — hovering highlights ALL rows of the verse! */}
                 {lineHls.map((hl, idx) => {
                   const isPlaying = playingVerseId === hl.verse_id;
                   const isSelected = selectedVerse?.verse_id === hl.verse_id;
+                  const isHovered = hoveredVerseId === hl.verse_id;
                   const bmColor = bmByVerse.get(hl.verse_id);
                   return (
                     <div
@@ -118,6 +128,12 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                         left: `${hl.left_x * 100}%`,
                         width: `${Math.max(0.5, (hl.right_x - hl.left_x) * 100)}%`,
                       }}
+                      onMouseEnter={() => setHoveredVerseId(hl.verse_id)}
+                      onMouseLeave={() =>
+                        setHoveredVerseId((cur) =>
+                          cur === hl.verse_id ? null : cur
+                        )
+                      }
                       onClick={() => {
                         const v = pageData.verses.find(
                           (x) => x.verse_id === hl.verse_id
@@ -125,23 +141,31 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                         if (v) selectVerse(v);
                       }}
                       className={cn(
-                        "absolute top-[4%] bottom-[4%] z-10 cursor-pointer rounded-md transition-colors hover:bg-[var(--accent-soft)]",
+                        "absolute top-[4%] bottom-[4%] z-10 cursor-pointer rounded-md transition-colors",
                         isPlaying && "bg-[var(--hl-playing)]",
                         !isPlaying && isSelected && "bg-[var(--hl-selected)]",
                         !isPlaying &&
                           !isSelected &&
+                          isHovered &&
+                          "bg-[var(--accent-soft)]",
+                        !isPlaying &&
+                          !isSelected &&
+                          !isHovered &&
                           bmColor === "blue" &&
                           "bg-[#0085cc]/25",
                         !isPlaying &&
                           !isSelected &&
+                          !isHovered &&
                           bmColor === "red" &&
                           "bg-[#d64545]/25",
                         !isPlaying &&
                           !isSelected &&
+                          !isHovered &&
                           bmColor === "green" &&
                           "bg-[#2e9e62]/25",
                         !isPlaying &&
                           !isSelected &&
+                          !isHovered &&
                           bmColor === "amber" &&
                           "bg-[#d99b26]/25"
                       )}
@@ -176,20 +200,35 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                   );
                 })}
 
-                {/* Authentic Verse Number Markers (QuranNumbers) */}
-                {lineMarkers.map((v) => (
-                  <span
-                    key={`mk-${v.verse_id}`}
-                    className="font-numbers pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap leading-none text-[var(--ink-color)]"
-                    style={{
-                      left: `${(v.marker_x ?? 0.5) * 100}%`,
-                      top: `${(v.marker_y ?? 0.5) * 100}%`,
-                      fontSize: `${lineHeightPx * 0.56}px`,
-                    }}
-                  >
-                    {v.marker_code_point}
-                  </span>
-                ))}
+                {/* Authentic Verse Number Rosette Ornament + QuranNumbers glyph */}
+                {lineMarkers.map((v) => {
+                  const markerSize = lineHeightPx * 0.72;
+                  return (
+                    <span
+                      key={`mk-${v.verse_id}`}
+                      className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+                      style={{
+                        left: `${(v.marker_x ?? 0.5) * 100}%`,
+                        top: `${(v.marker_y ?? 0.5) * 100}%`,
+                        width: `${markerSize}px`,
+                        height: `${markerSize}px`,
+                      }}
+                    >
+                      <img
+                        src={verseMarkerImg}
+                        alt=""
+                        draggable={false}
+                        className="absolute inset-0 h-full w-full object-contain opacity-90"
+                      />
+                      <span
+                        className="font-numbers relative z-10 whitespace-nowrap leading-none text-[var(--ink-color)]"
+                        style={{ fontSize: `${lineHeightPx * 0.44}px` }}
+                      >
+                        {v.marker_code_point}
+                      </span>
+                    </span>
+                  );
+                })}
               </div>
             );
           })}
@@ -238,9 +277,19 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
         </div>
       )}
 
-      {/* Footer */}
-      <div className="mt-2 border-t border-[var(--border)] pt-2 text-center text-[0.84rem] font-semibold text-[var(--text-muted)]">
-        صفحة {toAr(pageData.info.number)}
+      {/* Authentic Ornate Page Number Footer */}
+      <div className="mt-2 flex items-center justify-center border-t border-[var(--border)] pt-2">
+        <div className="relative inline-flex h-10 w-24 items-center justify-center">
+          <img
+            src={pageMarkerImg}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-90"
+          />
+          <span className="relative z-10 text-[0.82rem] font-bold text-[var(--text)]">
+            {toAr(pageData.info.number)}
+          </span>
+        </div>
       </div>
     </article>
   );

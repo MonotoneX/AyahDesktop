@@ -19,6 +19,8 @@ interface SidebarProps {
   currentPageChapters: number[];
   onGoToPage: (page: number, verse?: Verse | null) => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
+  footer?: React.ReactNode;
+  hidden?: boolean;
 }
 
 const TABS: { id: SidebarTab; label: string }[] = [
@@ -35,6 +37,8 @@ export function Sidebar({
   currentPageChapters,
   onGoToPage,
   searchInputRef,
+  footer,
+  hidden = false,
 }: SidebarProps) {
   const chapters = useAyahStore((s) => s.chapters);
   const parts = useAyahStore((s) => s.parts);
@@ -121,7 +125,12 @@ export function Sidebar({
     : [];
 
   return (
-    <aside className="flex h-full w-[330px] shrink-0 flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface)]">
+    <aside
+      className={cn(
+        "flex h-full w-[335px] shrink-0 flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface)]",
+        hidden && "hidden"
+      )}
+    >
       {/* Always-Ready Universal Search */}
       <div className="p-3 pb-2">
         <div className="relative">
@@ -466,12 +475,12 @@ export function Sidebar({
           <div className="flex flex-col gap-1.5">
             {(
               [
-                [7, "ختمة أسبوع (٧ أيام)", "الورد اليومي: ~٨٦ صفحة"],
-                [15, "ختمة ١٥ يومًا", "الورد اليومي: جزءان"],
-                [30, "ختمة شهر (٣٠ يومًا)", "الورد اليومي: جزء (~٢٠ صفحة)"],
-                [60, "ختمة شهرين (٦٠ يومًا)", "الورد اليومي: حزب (~١٠ صفحات)"],
-                [90, "ختمة ٣ أشهر (٩٠ يومًا)", "الورد اليومي: ~٧ صفحات"],
-                [120, "ختمة ١٢٠ يومًا", "الورد اليومي: ربعان (~٥ صفحات)"],
+                [7, "ختمة أسبوع (7 أيام)", "الورد اليومي: ~86 صفحة"],
+                [15, "ختمة 15 يومًا", "الورد اليومي: جزءان"],
+                [30, "ختمة شهر (30 يومًا)", "الورد اليومي: جزء (~20 صفحة)"],
+                [60, "ختمة شهرين (60 يومًا)", "الورد اليومي: حزب (~10 صفحات)"],
+                [90, "ختمة 3 أشهر (90 يومًا)", "الورد اليومي: ~7 صفحات"],
+                [120, "ختمة 120 يومًا", "الورد اليومي: ربعان (~5 صفحات)"],
               ] as const
             ).map(([days, title, sub]) => (
               <button
@@ -498,6 +507,9 @@ export function Sidebar({
           </div>
         )}
       </div>
+
+      {/* Audio Player Dock pinned to lower section of the Right Column */}
+      {footer}
     </aside>
   );
 }

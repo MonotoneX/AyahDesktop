@@ -189,6 +189,7 @@ export interface AppSettings {
   render_mode: MushafRenderMode;
   dual_page: boolean;
   selected_book_id: string;
+  selected_book_ids: string[];
   selected_reciter_id: string;
   continuous_playback: boolean;
   section_highlighting: boolean;

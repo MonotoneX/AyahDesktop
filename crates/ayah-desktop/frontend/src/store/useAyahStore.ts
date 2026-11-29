@@ -94,6 +94,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   render_mode: "mushaf_images",
   dual_page: false,
   selected_book_id: "ar-mokhtasar",
+  selected_book_ids: ["ar-mokhtasar"],
   selected_reciter_id: "husary",
   continuous_playback: true,
   section_highlighting: false,
@@ -133,9 +134,15 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   playRequest: null,
 
   hydrate: (payload) => {
+    const rawIds = payload.settings?.selected_book_ids;
+    const bookIds =
+      Array.isArray(rawIds) && rawIds.length > 0
+        ? rawIds
+        : [payload.settings?.selected_book_id || "ar-mokhtasar"];
     const mergedSettings: AppSettings = {
       ...DEFAULT_SETTINGS,
       ...payload.settings,
+      selected_book_ids: bookIds,
       font_scale: payload.settings?.font_scale || 1.05,
       mushaf_zoom: payload.settings?.mushaf_zoom || 1.0,
     };
