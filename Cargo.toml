@@ -8,3 +8,8 @@ resolver = "2"
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+
+# Speed up dev builds & linking by stripping debug info from external dependencies
+[profile.dev.package."*"]
+debug = false
+opt-level = 1

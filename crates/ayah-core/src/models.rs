@@ -369,6 +369,10 @@ fn default_mushaf_zoom() -> f32 {
     1.0
 }
 
+fn default_selected_book_ids() -> Vec<String> {
+    vec!["ar-mokhtasar".to_string()]
+}
+
 /// Persistent desktop user settings.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AppSettings {
@@ -377,6 +381,8 @@ pub struct AppSettings {
     pub render_mode: MushafRenderMode,
     pub dual_page: bool,
     pub selected_book_id: String,
+    #[serde(default = "default_selected_book_ids")]
+    pub selected_book_ids: Vec<String>,
     pub selected_reciter_id: String,
     pub continuous_playback: bool,
     pub section_highlighting: bool,
@@ -394,6 +400,7 @@ impl Default for AppSettings {
             render_mode: MushafRenderMode::MushafImages,
             dual_page: false,
             selected_book_id: "ar-mokhtasar".to_string(),
+            selected_book_ids: default_selected_book_ids(),
             selected_reciter_id: "husary".to_string(),
             continuous_playback: true,
             section_highlighting: false,

@@ -18,6 +18,7 @@ decompiled/
 # Frontend build & deps
 node_modules/
 /crates/ayah-desktop/frontend/dist/
+*.tsbuildinfo
 
 # OS / Editor
 .DS_Store
