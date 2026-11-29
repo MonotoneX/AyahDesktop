@@ -11,13 +11,13 @@ decompiled/
 
 # Rust build artifacts
 /target/
-/crates/ayah-desktop/gen/
+/src-tauri/gen/
 **/*.rs.bk
 *.pdb
 
 # Frontend build & deps
 node_modules/
-/crates/ayah-desktop/frontend/dist/
+/dist/
 *.tsbuildinfo
 
 # OS / Editor

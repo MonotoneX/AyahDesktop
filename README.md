@@ -1,39 +1,46 @@
 # آية — Ayah Desktop (Rust + Tauri v2)
 
-Cross-platform Arabic-first desktop client for **Ayah** (المصحف الشريف), built with **Rust** (`ayah-core` + **Tauri v2**), `rusqlite`, `tokio`, `reqwest`, and a native RTL Arabic WebView UI.
+Cross-platform Arabic-first desktop client for **Ayah** (المصحف الشريف), built with **Tauri v2**, **Rust** (`crates/ayah-core` + `src-tauri`), **React 19** (React Compiler + Vite), **Tailwind CSS v4** (shadcn-style `src/components/ui`), **TanStack Router**, **Zustand**, and **Effect Atoms** (`@effect/atom-react`).
 
-## Features
-- **Authentic 604-Page Madinah Mushaf:** Renders all 15 line PNGs per page locked to their native `1440×3480` aspect ratio (zero stretching), with overlaid `QuranNumbers` verse markers, `QuranTitles` Surah calligraphy headers, interactive verse click & highlight bands, Dark/Night ink inversion, single/two-page RTL spread, and a zoomable Uthmanic text mode (`hafs_smart_08.ttf`).
-- **Tafsir & Translations:** Bundled *المختصر في التفسير* (`ar-mokhtasar.db`) and *Saheeh International* (`en-saheeh.db`), plus one-click async downloads for *السعدي*, *ابن كثير*, *الطبري*, *البغوي*, *الإعراب*, *الصرف*, etc. from `cdn.ayah.app`.
-- **Direct HTTP Audio Streaming:** Streams recitation directly from `audio.ayah.app` across all 40 reciters without waiting to download the whole chapter, with seek bar, verse-level highlight synchronization, auto page-turning, and continuous Surah playback.
-- **Ergonomic Arabic RTL Navigation & Universal Search:** Always-ready search bar at the top of the right sidebar searches both Suras and all 6,236 verses (insensitive to tashkil/hamza), alongside clean tabs for السور، الأجزاء، الفواصل، المفضلة، الملاحظات، والختمة.
-- **Settings Modal (`الإعدادات`):** Adjustable font size (`أ-` / `أ+` / `Ctrl+=` / `Ctrl+-`), Mushaf page zoom, Light/Dark/Darker Night themes, Mushaf Images vs Uthmanic Text mode, Dual-page spread, Continuous playback, and `.ayah` JSON backup export/import.
-
-## Keyboard Shortcuts
-| Shortcut | Action |
-| :--- | :--- |
-| `←` / `→` | Next / Previous page (RTL Mushaf direction) |
-| `Ctrl + F` | Focus universal search |
-| `Ctrl + T` | Toggle Tafsir panel |
-| `Ctrl + +` / `Ctrl + -` / `Ctrl + 0` | Increase / Decrease / Reset font size |
-| `Space` | Play / Pause audio streaming |
-| `Esc` | Close settings modal or clear verse selection |
-
-## Assets Setup
-Fonts (`assets/fonts/`) and `assets/books/books.json` are embedded in the binary and served over the `ayah://` custom protocol. Mushaf line PNGs (`assets/quran-images/`) and SQLite databases (`assets/databases/`) live in `./assets/` and can be extracted from the APK via:
-
-```bash
-./scripts/prepare_assets.sh ./ayah-7-8-2.apk
+## Project Structure (Standard Tauri v2 CLI Layout)
+```text
+├── package.json            # Frontend + Tauri CLI (`npm run tauri dev` / `build`)
+├── vite.config.ts          # Vite + React Compiler + Tailwind v4
+├── src/                    # React Arabic RTL frontend
+├── src-tauri/              # Tauri v2 Rust backend (`tauri.conf.json`, `lib.rs`, `commands.rs`)
+├── crates/ayah-core/       # Shared Rust library (SQLite repos, Arabic search, CDN, audio)
+├── assets/                 # Extracted Mushaf PNGs & SQLite databases
+└── scripts/                # APK asset extraction & Realm-to-SQLite conversion
 ```
 
-## Build & Run
-On Ubuntu/Debian Linux, Tauri v2 requires:
+## Features
+- **Authentic 604-Page Madinah Mushaf:** 15 line PNGs per page locked to native `1440×3480` aspect ratio, authentic Surah header banners (`chapter_header.png`), compact verse number rosettes (`verse_marker.png` + `QuranNumbers`), favorite verse star indicator, ornate page footer (`page_marker.png`, right-aligned on odd pages / left-aligned on even pages), written Juz header, multi-row verse hover highlight, single/dual-page toggle, and Uthmanic text mode (`hafs_smart_08.ttf`).
+- **Multi-Tafsir with Rich Formatting:** Select & reorder multiple Tafsirs simultaneously (*المختصر*, *السعدي*, *ابن كثير*, *الطبري*, *البغوي*, *الإعراب*, *الصرف*, etc.) with teal Quranic quote highlighting, `emphases` spans, and muted footnotes.
+- **Direct Streaming & Local Chapter Audio:** Streams all 40 reciters grouped by category (`تلاوات`, `التفسير الصوتي`, `ترجمة إنجليزية`) with instant verse-level seeking, accurate track duration, and one-click local chapter download served over an embedded loopback HTTP Range server.
+- **Ergonomic RTL Workspace & Settings:** Always-ready universal search (`Ctrl+F`), 4-color bookmark slot picker showing linked verses, responsive overlay sidebars that remember your desktop layout across resizes, theme-aware startup, and `.ayah` backup export/import.
+
+## Development & Build (Tauri CLI)
+On Ubuntu/Debian Linux, install Tauri v2 system prerequisites (or enter `nix-shell`):
 ```bash
 sudo apt install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 ```
 
-Then:
+Install frontend dependencies once:
+```bash
+npm install
+```
+
+Run in development mode (automatically starts Vite dev server + compiles & launches Tauri with hot reload):
+```bash
+npm run tauri dev
+```
+
+Build production desktop app & installers (automatically runs `npm run build` and bundles `dist/`):
+```bash
+npm run tauri build
+```
+
+Run Rust unit & integration tests:
 ```bash
 cargo test --workspace
-cargo run -p ayah-desktop
 ```

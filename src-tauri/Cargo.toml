@@ -3,12 +3,16 @@ name = "ayah-desktop"
 version.workspace = true
 edition.workspace = true
 
+[lib]
+name = "ayah_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
 anyhow = "1.0"
-ayah-core = { path = "../ayah-core" }
+ayah-core = { path = "../crates/ayah-core" }
 chrono = "0.4"
 rfd = "0.15"
 serde = { version = "1.0", features = ["derive"] }

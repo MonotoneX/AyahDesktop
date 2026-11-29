@@ -1,7 +1,7 @@
 [workspace]
 members = [
     "crates/ayah-core",
-    "crates/ayah-desktop",
+    "src-tauri",
 ]
 resolver = "2"
 

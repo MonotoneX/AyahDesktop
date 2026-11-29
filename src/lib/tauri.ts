@@ -233,15 +233,7 @@ export interface ImportBackupResult {
   notes: NoteWithVerse[];
 }
 
-declare global {
-  interface Window {
-    __TAURI__?: {
-      core: {
-        invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
-      };
-    };
-  }
-}
+import { invoke } from "@tauri-apps/api/core";
 
 export function assetBaseUrl(): string {
   return navigator.userAgent.includes("Windows")
@@ -253,8 +245,5 @@ export function tauriInvoke<T>(
   cmd: string,
   args?: Record<string, unknown>
 ): Promise<T> {
-  if (!window.__TAURI__?.core?.invoke) {
-    return Promise.reject(new Error("Tauri IPC is unavailable in this context"));
-  }
-  return window.__TAURI__.core.invoke<T>(cmd, args);
+  return invoke<T>(cmd, args);
 }

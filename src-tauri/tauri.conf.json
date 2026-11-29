@@ -4,11 +4,12 @@
   "version": "0.1.0",
   "identifier": "com.ayah.desktop",
   "build": {
-    "frontendDist": "frontend/dist",
-    "devUrl": "http://localhost:5173"
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
   },
   "app": {
-    "withGlobalTauri": true,
     "windows": [
       {
         "title": "آية — المصحف الشريف",

@@ -1,5 +1,3 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
 mod commands;
 
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
@@ -206,7 +204,8 @@ fn serve_ayah_asset(assets_dir: &Path, request: &Request<Vec<u8>>) -> Response<V
         .unwrap()
 }
 
-fn main() {
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
     let audio_cache_dir = user_data_dir().join("audio");
     let _ = std::fs::create_dir_all(&audio_cache_dir);
     let local_audio_port = start_local_audio_server(audio_cache_dir);
