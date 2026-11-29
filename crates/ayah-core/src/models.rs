@@ -316,7 +316,7 @@ impl KhatmahPlan {
 }
 
 /// App visual theme (mirrors Ayah's Light / Dark / Darker Night modes).
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeMode {
     #[default]
