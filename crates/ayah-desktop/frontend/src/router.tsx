@@ -1,0 +1,336 @@
+import * as React from "react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  useNavigate,
+  useParams,
+} from "@tanstack/react-router";
+import { useAtomValue } from "@effect/atom-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { BookOpen, ChevronLeft, ChevronRight, Menu, Settings } from "lucide-react";
+import { AudioPlayerBar } from "@/components/AudioPlayerBar";
+import { MushafView } from "@/components/MushafView";
+import { SettingsDialog } from "@/components/SettingsDialog";
+import { Sidebar } from "@/components/Sidebar";
+import { TafsirPanel } from "@/components/TafsirPanel";
+import { Button } from "@/components/ui/button";
+import { type Verse } from "@/lib/tauri";
+import { toAr } from "@/lib/utils";
+import { bootstrapAtom, pageAtomFamily } from "@/state/atoms";
+import { useAyahStore } from "@/store/useAyahStore";
+
+function RootShell() {
+  const bootResult = useAtomValue(bootstrapAtom);
+  const initialized = useAyahStore((s) => s.initialized);
+  const startupError = useAyahStore((s) => s.startupError);
+  const settings = useAyahStore((s) => s.settings);
+  const toast = useAyahStore((s) => s.toast);
+  const hydrate = useAyahStore((s) => s.hydrate);
+  const navigate = useNavigate();
+
+  React.useEffect(() => {
+    if (AsyncResult.isSuccess(bootResult) && !initialized) {
+      hydrate(bootResult.value);
+      const startPage = Math.max(
+        1,
+        Math.min(604, bootResult.value.settings.last_page || 1)
+      );
+      void navigate({
+        to: "/page/$pageNumber",
+        params: { pageNumber: String(startPage) },
+        replace: true,
+      });
+    }
+  }, [bootResult, initialized, hydrate, navigate]);
+
+  // Apply CSS theme, font scale, and Mushaf zoom
+  React.useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme || "light";
+    document.documentElement.style.setProperty(
+      "--font-scale",
+      String(settings.font_scale || 1.05)
+    );
+    document.documentElement.style.setProperty(
+      "--mushaf-zoom",
+      String(settings.mushaf_zoom || 1.0)
+    );
+  }, [settings.theme, settings.font_scale, settings.mushaf_zoom]);
+
+  if (AsyncResult.isWaiting(bootResult) && !initialized) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg)] text-[1.05rem] text-[var(--text-muted)]">
+        جاري تحميل المصحف الشريف...
+      </div>
+    );
+  }
+
+  if (startupError) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg)] p-6">
+        <div className="max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-[var(--text)] shadow-lg">
+          {startupError}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
+      {toast && (
+        <div className="pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] shadow-xl">
+          {toast}
+        </div>
+      )}
+      <Outlet />
+      <SettingsDialog />
+    </div>
+  );
+}
+
+function ReaderPage() {
+  const { pageNumber: rawPage } = useParams({ from: "/page/$pageNumber" });
+  const pageNumber = Math.max(1, Math.min(604, parseInt(rawPage, 10) || 1));
+  const navigate = useNavigate();
+
+  const pageResult = useAtomValue(pageAtomFamily(pageNumber));
+  const pageData = AsyncResult.isSuccess(pageResult) ? pageResult.value : null;
+
+  const sidebarOpen = useAyahStore((s) => s.sidebarOpen);
+  const tafsirOpen = useAyahStore((s) => s.tafsirOpen);
+  const settings = useAyahStore((s) => s.settings);
+  const setSidebarOpen = useAyahStore((s) => s.setSidebarOpen);
+  const setTafsirOpen = useAyahStore((s) => s.setTafsirOpen);
+  const setSettingsOpen = useAyahStore((s) => s.setSettingsOpen);
+  const selectVerse = useAyahStore((s) => s.selectVerse);
+  const updateSettings = useAyahStore((s) => s.updateSettings);
+
+  const [pageInput, setPageInput] = React.useState(String(pageNumber));
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    setPageInput(String(pageNumber));
+    if (settings.last_page !== pageNumber) {
+      updateSettings({ last_page: pageNumber });
+    }
+  }, [pageNumber]);
+
+  const goToPage = React.useCallback(
+    (targetPage: number, verse?: Verse | null) => {
+      const clamped = Math.max(1, Math.min(604, targetPage));
+      void navigate({
+        to: "/page/$pageNumber",
+        params: { pageNumber: String(clamped) },
+      });
+      if (verse !== undefined) {
+        selectVerse(verse);
+      }
+    },
+    [navigate, selectVerse]
+  );
+
+  // Global keyboard shortcuts
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = document.activeElement?.tagName;
+      const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+      if (e.ctrlKey || e.metaKey) {
+        const k = e.key.toLowerCase();
+        if (k === "f") {
+          e.preventDefault();
+          setSidebarOpen(true);
+          setTimeout(() => {
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+          }, 20);
+        } else if (k === "t") {
+          e.preventDefault();
+          setTafsirOpen(!useAyahStore.getState().tafsirOpen);
+        } else if (k === "=" || k === "+") {
+          e.preventDefault();
+          const cur = useAyahStore.getState().settings.font_scale || 1.05;
+          updateSettings({ font_scale: Math.min(1.6, Math.round((cur + 0.05) * 20) / 20) });
+        } else if (k === "-") {
+          e.preventDefault();
+          const cur = useAyahStore.getState().settings.font_scale || 1.05;
+          updateSettings({ font_scale: Math.max(0.85, Math.round((cur - 0.05) * 20) / 20) });
+        } else if (k === "0") {
+          e.preventDefault();
+          updateSettings({ font_scale: 1.05 });
+        }
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (!useAyahStore.getState().settingsOpen) {
+          selectVerse(null);
+        }
+        return;
+      }
+
+      if (isTyping) return;
+      const step = useAyahStore.getState().settings.dual_page ? 2 : 1;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goToPage(pageNumber + step);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goToPage(pageNumber - step);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pageNumber, goToPage, setSidebarOpen, setTafsirOpen, selectVerse, updateSettings]);
+
+  const firstCh = pageData?.chapters?.[0];
+  const headerSura = firstCh ? `سورة ${firstCh.arabic_title}` : "المصحف الشريف";
+  const headerSub = pageData
+    ? `الجزء ${toAr(pageData.info.part_number)} • صفحة ${toAr(pageNumber)}`
+    : `صفحة ${toAr(pageNumber)}`;
+
+  const step = settings.dual_page ? 2 : 1;
+
+  return (
+    <>
+      {/* Clean Minimal Topbar */}
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2">
+        <div className="flex items-center gap-3">
+          <Button
+            variant={sidebarOpen ? "accent" : "default"}
+            size="sm"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+          >
+            <Menu className="h-4 w-4" />
+            الفهرس
+          </Button>
+          <div className="flex items-center gap-2.5">
+            <span className="text-[1.4rem] font-extrabold leading-none text-[var(--accent)]">
+              آية
+            </span>
+            <div className="flex flex-col leading-tight">
+              <span className="text-[0.94rem] font-bold">{headerSura}</span>
+              <span className="text-[0.76rem] text-[var(--text-muted)]">
+                {headerSub}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Center RTL Page Switcher */}
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            onClick={() => goToPage(pageNumber - step)}
+            title="الصفحة السابقة (سهم يمين)"
+          >
+            <ChevronRight className="h-4 w-4" />
+            السابقة
+          </Button>
+          <form
+            className="flex items-center gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const parsed = parseInt(pageInput.trim(), 10);
+              if (!Number.isNaN(parsed)) goToPage(parsed);
+            }}
+          >
+            <input
+              type="text"
+              inputMode="numeric"
+              value={pageInput}
+              onChange={(e) => setPageInput(e.target.value)}
+              className="h-8 w-14 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] text-center text-[0.9rem] font-bold focus:border-[var(--accent)] focus:outline-none"
+            />
+            <span className="text-[0.82rem] text-[var(--text-muted)]">
+              من ٦٠٤
+            </span>
+          </form>
+          <Button
+            size="sm"
+            onClick={() => goToPage(pageNumber + step)}
+            title="الصفحة التالية (سهم يسار)"
+          >
+            التالية
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+        </div>
+
+        {/* Left Controls: Tafsir & Settings */}
+        <div className="flex items-center gap-2">
+          <Button
+            variant={tafsirOpen ? "accent" : "default"}
+            size="sm"
+            onClick={() => setTafsirOpen(!tafsirOpen)}
+          >
+            <BookOpen className="h-4 w-4" />
+            التفسير
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => setSettingsOpen(true)}
+            title="الإعدادات"
+          >
+            <Settings className="h-4 w-4" />
+            الإعدادات
+          </Button>
+        </div>
+      </header>
+
+      {/* Main 3-Pane RTL Workspace */}
+      <main className="flex min-h-0 flex-1 overflow-hidden">
+        {sidebarOpen && (
+          <Sidebar
+            currentPage={pageNumber}
+            currentPageChapters={pageData?.info.chapter_numbers ?? []}
+            onGoToPage={goToPage}
+            searchInputRef={searchInputRef}
+          />
+        )}
+
+        <MushafView pageNumber={pageNumber} />
+
+        {tafsirOpen && <TafsirPanel currentPage={pageNumber} />}
+      </main>
+
+      {/* Bottom Streaming + Local Audio Player */}
+      <AudioPlayerBar
+        currentPage={pageNumber}
+        currentPageFirstChapter={firstCh?.number ?? 1}
+        currentPageFirstVerseId={pageData?.verses?.[0]?.verse_id ?? null}
+        onGoToPage={(p) => goToPage(p)}
+      />
+    </>
+  );
+}
+
+const rootRoute = createRootRoute({
+  component: RootShell,
+});
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  component: () => null,
+});
+
+const pageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/page/$pageNumber",
+  component: ReaderPage,
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, pageRoute]);
+
+export const router = createRouter({
+  routeTree,
+  history: createMemoryHistory({ initialEntries: ["/page/1"] }),
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

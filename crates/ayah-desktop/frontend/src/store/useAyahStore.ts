@@ -1,0 +1,203 @@
+import { create } from "zustand";
+import {
+  type AppSettings,
+  type AudioStreamInfo,
+  type Bookmark,
+  type BookStatus,
+  type BootstrapPayload,
+  type Chapter,
+  type FavoriteWithVerse,
+  type KhatmahPlan,
+  type NoteWithVerse,
+  type Part,
+  type Quarter,
+  type Reciter,
+  type Timing,
+  type Verse,
+  tauriInvoke,
+} from "@/lib/tauri";
+
+export type SidebarTab =
+  | "suras"
+  | "parts"
+  | "bookmarks"
+  | "favorites"
+  | "notes"
+  | "khatmah";
+
+export interface AudioPlayRequest {
+  chapterNumber: number;
+  targetVerseId: number | null;
+  nonce: number;
+}
+
+interface AyahStoreState {
+  initialized: boolean;
+  startupError: string | null;
+  chapters: Chapter[];
+  parts: Part[];
+  quarters: Quarter[];
+  reciters: Reciter[];
+  books: BookStatus[];
+  settings: AppSettings;
+  bookmarks: Bookmark[];
+  favorites: FavoriteWithVerse[];
+  notes: NoteWithVerse[];
+  khatmah: KhatmahPlan | null;
+
+  sidebarOpen: boolean;
+  tafsirOpen: boolean;
+  settingsOpen: boolean;
+  activeTab: SidebarTab;
+  selectedVerse: Verse | null;
+  toast: string | null;
+
+  // Audio state
+  playingChapter: number | null;
+  playingVerseId: number | null;
+  activeTimings: Timing[];
+  isPlaying: boolean;
+  isLocalAudio: boolean;
+  isDownloadingAudio: boolean;
+  playRequest: AudioPlayRequest | null;
+
+  hydrate: (payload: BootstrapPayload) => void;
+  updateSettings: (patch: Partial<AppSettings>) => void;
+  setBooks: (books: BookStatus[]) => void;
+  setBookmarks: (bookmarks: Bookmark[]) => void;
+  setFavorites: (favorites: FavoriteWithVerse[]) => void;
+  setNotes: (notes: NoteWithVerse[]) => void;
+  setKhatmah: (khatmah: KhatmahPlan | null) => void;
+
+  setSidebarOpen: (open: boolean) => void;
+  setTafsirOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean) => void;
+  setActiveTab: (tab: SidebarTab) => void;
+  selectVerse: (verse: Verse | null) => void;
+  showToast: (msg: string) => void;
+
+  requestPlayChapter: (chapterNumber: number, targetVerseId?: number | null) => void;
+  setAudioState: (patch: {
+    playingChapter?: number | null;
+    playingVerseId?: number | null;
+    activeTimings?: Timing[];
+    isPlaying?: boolean;
+    isLocalAudio?: boolean;
+    isDownloadingAudio?: boolean;
+  }) => void;
+  applyDownloadedAudio: (info: AudioStreamInfo) => void;
+}
+
+const DEFAULT_SETTINGS: AppSettings = {
+  last_page: 1,
+  theme: "light",
+  render_mode: "mushaf_images",
+  dual_page: false,
+  selected_book_id: "ar-mokhtasar",
+  selected_reciter_id: "husary",
+  continuous_playback: true,
+  section_highlighting: false,
+  font_scale: 1.05,
+  mushaf_zoom: 1.0,
+};
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+export const useAyahStore = create<AyahStoreState>((set, get) => ({
+  initialized: false,
+  startupError: null,
+  chapters: [],
+  parts: [],
+  quarters: [],
+  reciters: [],
+  books: [],
+  settings: DEFAULT_SETTINGS,
+  bookmarks: [],
+  favorites: [],
+  notes: [],
+  khatmah: null,
+
+  sidebarOpen: true,
+  tafsirOpen: true,
+  settingsOpen: false,
+  activeTab: "suras",
+  selectedVerse: null,
+  toast: null,
+
+  playingChapter: null,
+  playingVerseId: null,
+  activeTimings: [],
+  isPlaying: false,
+  isLocalAudio: false,
+  isDownloadingAudio: false,
+  playRequest: null,
+
+  hydrate: (payload) => {
+    const mergedSettings: AppSettings = {
+      ...DEFAULT_SETTINGS,
+      ...payload.settings,
+      font_scale: payload.settings?.font_scale || 1.05,
+      mushaf_zoom: payload.settings?.mushaf_zoom || 1.0,
+    };
+    set({
+      initialized: true,
+      startupError: payload.startup_error,
+      chapters: payload.chapters,
+      parts: payload.parts,
+      quarters: payload.quarters,
+      reciters: payload.reciters,
+      books: payload.books,
+      settings: mergedSettings,
+      bookmarks: payload.bookmarks,
+      favorites: payload.favorites,
+      notes: payload.notes,
+      khatmah: payload.khatmah,
+    });
+  },
+
+  updateSettings: (patch) => {
+    const next = { ...get().settings, ...patch };
+    set({ settings: next });
+    void tauriInvoke("save_settings", { settings: next }).catch(console.error);
+  },
+
+  setBooks: (books) => set({ books }),
+  setBookmarks: (bookmarks) => set({ bookmarks }),
+  setFavorites: (favorites) => set({ favorites }),
+  setNotes: (notes) => set({ notes }),
+  setKhatmah: (khatmah) => set({ khatmah }),
+
+  setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
+  setTafsirOpen: (tafsirOpen) => set({ tafsirOpen }),
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setActiveTab: (activeTab) => set({ activeTab }),
+
+  selectVerse: (verse) =>
+    set((s) => ({
+      selectedVerse: verse,
+      tafsirOpen: verse ? true : s.tafsirOpen,
+    })),
+
+  showToast: (msg) => {
+    if (toastTimer) clearTimeout(toastTimer);
+    set({ toast: msg });
+    toastTimer = setTimeout(() => set({ toast: null }), 2800);
+  },
+
+  requestPlayChapter: (chapterNumber, targetVerseId = null) =>
+    set({
+      playRequest: {
+        chapterNumber,
+        targetVerseId,
+        nonce: Date.now() + Math.random(),
+      },
+    }),
+
+  setAudioState: (patch) => set((s) => ({ ...s, ...patch })),
+
+  applyDownloadedAudio: (info) =>
+    set({
+      isLocalAudio: info.is_downloaded,
+      activeTimings: info.timings,
+    }),
+}));
