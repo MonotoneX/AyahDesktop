@@ -11,6 +11,7 @@ decompiled/
 
 # Rust build artifacts
 /target/
+/crates/ayah-desktop/gen/
 **/*.rs.bk
 *.pdb
 
