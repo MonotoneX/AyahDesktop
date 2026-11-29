@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>آية — المصحف الشريف</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header (Clean & Minimal) -->
+    <header class="topbar">
+      <div class="topbar-group topbar-right">
+        <button id="btn-toggle-sidebar" class="icon-btn active" title="الفهرس والبحث">
+          <span class="btn-icon">☰</span>
+          <span>الفهرس</span>
+        </button>
+        <div class="brand-block">
+          <span class="brand-logo">آية</span>
+          <div class="location-meta">
+            <span id="header-sura" class="location-sura">سورة الفاتحة</span>
+            <span id="header-sub" class="location-sub">الجزء ١ • صفحة ١</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center RTL Page Navigation -->
+      <div class="topbar-group topbar-center">
+        <button id="btn-prev-page" class="nav-btn" title="الصفحة السابقة (سهم يمين)">
+          <span>→</span>
+          <span>السابقة</span>
+        </button>
+        <form id="page-jump-form" class="page-jump-form">
+          <input id="page-input" type="text" inputmode="numeric" aria-label="رقم الصفحة" value="1" />
+          <span class="page-total">من ٦٠٤</span>
+        </form>
+        <button id="btn-next-page" class="nav-btn" title="الصفحة التالية (سهم يسار)">
+          <span>التالية</span>
+          <span>←</span>
+        </button>
+      </div>
+
+      <!-- Left Actions (Tafsir & Settings) -->
+      <div class="topbar-group topbar-left">
+        <button id="btn-toggle-tafsir" class="icon-btn active" title="التفسير والفوائد (Ctrl+T)">
+          <span>التفسير</span>
+        </button>
+        <button id="btn-open-settings" class="icon-btn" title="الإعدادات">
+          <span class="btn-icon">⚙</span>
+          <span>الإعدادات</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <!-- Main 3-Pane RTL Workspace -->
+    <main class="workspace">
+      <!-- Right Sidebar: Ergonomic Navigation & Always-Ready Search -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-search-wrap">
+          <input
+            id="universal-search"
+            type="search"
+            class="search-input"
+            placeholder="ابحث في الآيات أو السور... (Ctrl+F)"
+            autocomplete="off"
+          />
+          <button id="btn-clear-search" class="clear-search-btn hidden" title="مسح البحث">✕</button>
+        </div>
+
+        <nav id="sidebar-tabs" class="sidebar-tabs" aria-label="أقسام الفهرس">
+          <button class="tab-btn active" data-tab="suras">السور</button>
+          <button class="tab-btn" data-tab="parts">الأجزاء</button>
+          <button class="tab-btn" data-tab="bookmarks">الفواصل</button>
+          <button class="tab-btn" data-tab="favorites">المفضلة</button>
+          <button class="tab-btn" data-tab="notes">الملاحظات</button>
+          <button class="tab-btn" data-tab="khatmah">الختمة</button>
+        </nav>
+
+        <div id="sidebar-content" class="sidebar-content"></div>
+      </aside>
+
+      <!-- Center Mushaf Reader -->
+      <section id="mushaf-stage" class="mushaf-stage">
+        <div id="mushaf-spread" class="mushaf-spread"></div>
+      </section>
+
+      <!-- Left Tafsir & Verse Actions Panel -->
+      <aside id="tafsir-panel" class="tafsir-panel">
+        <div class="tafsir-header">
+          <h2 class="panel-title">التفسير والفوائد</h2>
+          <button id="btn-close-tafsir" class="ghost-icon-btn" title="إغلاق">✕</button>
+        </div>
+
+        <div class="book-picker-row">
+          <select id="book-select" class="select-control" aria-label="اختيار كتاب التفسير"></select>
+        </div>
+
+        <div id="tafsir-scroll" class="tafsir-scroll">
+          <div id="selected-verse-card" class="selected-verse-card hidden"></div>
+          <div id="tafsir-entries" class="tafsir-entries"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Bottom Streaming Audio Mini-Player -->
+    <footer class="audio-bar">
+      <div class="audio-reciter-group">
+        <label for="reciter-select" class="audio-label">القارئ:</label>
+        <select id="reciter-select" class="select-control reciter-select"></select>
+      </div>
+
+      <div class="audio-controls-group">
+        <button id="btn-prev-verse" class="audio-btn" title="الآية السابقة">⏮</button>
+        <button id="btn-play-pause" class="audio-btn primary" title="تشغيل / إيقاف مؤقت (Space)">▶</button>
+        <button id="btn-stop-audio" class="audio-btn" title="إيقاف">⏹</button>
+        <button id="btn-next-verse" class="audio-btn" title="الآية التالية">⏭</button>
+      </div>
+
+      <div class="audio-progress-group">
+        <span id="audio-now-playing" class="audio-now-playing">جاهز للتلاوة المباشرة</span>
+        <div class="audio-seek-row">
+          <span id="audio-time-current" class="audio-time">٠:٠٠</span>
+          <input id="audio-seek" type="range" min="0" max="100" value="0" step="0.1" class="seek-slider" />
+          <span id="audio-time-total" class="audio-time">٠:٠٠</span>
+        </div>
+      </div>
+
+      <audio id="audio-element" preload="metadata"></audio>
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-backdrop" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-header">
+        <h2 id="settings-title" class="modal-title">الإعدادات</h2>
+        <button id="btn-close-settings" class="ghost-icon-btn" title="إغلاق">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Font Size -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label">حجم الخط</div>
+            <div class="setting-desc">تكبير وتصغير نصوص الواجهة والتفسير والنص العثماني</div>
+          </div>
+          <div class="setting-control range-control">
+            <button id="btn-font-dec" class="small-btn">أ-</button>
+            <input id="setting-font-scale" type="range" min="0.85" max="1.6" step="0.05" value="1.05" />
+            <button id="btn-font-inc" class="small-btn">أ+</button>
+            <span id="font-scale-value" class="range-badge">١٠٥٪</span>
+          </div>
+        </div>
+
+        <!-- Mushaf Zoom -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label">حجم صفحة المصحف</div>
+            <div class="setting-desc">التحكم بحجم عرض صفحات المصحف مع الحفاظ على النسبة الأصلية</div>
+          </div>
+          <div class="setting-control range-control">
+            <input id="setting-mushaf-zoom" type="range" min="0.75" max="1.4" step="0.05" value="1.0" />
+            <span id="mushaf-zoom-value" class="range-badge">١٠٠٪</span>
+          </div>
+        </div>
+
+        <!-- Theme -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label">المظهر</div>
+            <div class="setting-desc">اختر بين الوضع الورقي النهاري أو الليلي المريح للعين</div>
+          </div>
+          <div class="segmented-control" id="setting-theme-group">
+            <button class="seg-btn" data-theme-val="light">نهاري (ورقي)</button>
+            <button class="seg-btn" data-theme-val="dark">ليلي</button>
+            <button class="seg-btn" data-theme-val="darker_night">ليلي داكن</button>
+          </div>
+        </div>
+
+        <!-- Render Mode -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label">طريقة عرض المصحف</div>
+            <div class="setting-desc">صفحات مصحف المدينة المصورة أو النص العثماني القابل للتكبير</div>
+          </div>
+          <div class="segmented-control" id="setting-render-group">
+            <button class="seg-btn" data-render-val="mushaf_images">صفحات المصحف</button>
+            <button class="seg-btn" data-render-val="uthmanic_text">النص العثماني</button>
+          </div>
+        </div>
+
+        <!-- Dual Page -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label">عرض صفحتين متقابلتين</div>
+            <div class="setting-desc">فتح صفحتين جنبًا إلى جنب كالمصحف الورقي على الشاشات العريضة</div>
+          </div>
+          <label class="switch">
+            <input id="setting-dual-page" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- Continuous Playback -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label">التلاوة المستمرة</div>
+            <div class="setting-desc">الانتقال تلقائيًا إلى السورة التالية عند انتهاء التلاوة</div>
+          </div>
+          <label class="switch">
+            <input id="setting-continuous" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- Backup -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label">النسخ الاحتياطي (.ayah)</div>
+            <div class="setting-desc">تصدير أو استيراد المفضلة والملاحظات المتوافقة مع تطبيق آية</div>
+          </div>
+          <div class="setting-control">
+            <button id="btn-export-backup" class="action-btn">تصدير</button>
+            <button id="btn-import-backup" class="action-btn">استيراد</button>
+          </div>
+        </div>
+
+        <!-- Shortcuts Reference -->
+        <div class="shortcuts-box">
+          <div class="shortcuts-title">اختصارات لوحة المفاتيح</div>
+          <div class="shortcuts-grid">
+            <span><kbd>←</kbd> / <kbd>→</kbd> تقليب الصفحات</span>
+            <span><kbd>Ctrl</kbd>+<kbd>F</kbd> البحث</span>
+            <span><kbd>Ctrl</kbd>+<kbd>T</kbd> التفسير</span>
+            <span><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> حجم الخط</span>
+            <span><kbd>Space</kbd> تشغيل / إيقاف</span>
+            <span><kbd>Esc</kbd> إغلاق النافذة</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
