@@ -1,0 +1,166 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("./assets/fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("./assets/fonts/IBMPlexSansArabic-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("./assets/fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("./assets/fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KFGQPC Hafs Smart";
+  src: url("./assets/fonts/hafs_smart_08.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "QuranNumbers";
+  src: url("./assets/fonts/quran_numbers.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "QuranTitles";
+  src: url("./assets/fonts/quran_titles.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  --font-scale: 1.05;
+  --mushaf-zoom: 1;
+  --font-ui: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-quran: "KFGQPC Hafs Smart", "IBM Plex Sans Arabic", serif;
+  --font-numbers: "QuranNumbers", serif;
+  --font-titles: "QuranTitles", serif;
+
+  /* Light (Ayah warm paper cream #FEF9F1) */
+  --bg: #f3ece0;
+  --surface: #fffdfa;
+  --surface-alt: #f4ede1;
+  --popover: #fffdfa;
+  --page-bg: #fef9f1;
+  --page-frame: #dccdb6;
+  --border: #e3d8c6;
+  --text: #1e1a16;
+  --text-muted: #6c6155;
+  --accent: #2d6a5b;
+  --accent-hover: #24574a;
+  --accent-soft: rgba(45, 106, 91, 0.13);
+  --accent-text: #ffffff;
+  --hl-selected: rgba(0, 133, 204, 0.22);
+  --hl-playing: rgba(45, 106, 91, 0.25);
+  --ink-color: #1a1612;
+  --img-filter: none;
+}
+
+html[data-theme="dark"] {
+  --bg: #121518;
+  --surface: #1b1f23;
+  --surface-alt: #24292f;
+  --popover: #20252b;
+  --page-bg: #171b1f;
+  --page-frame: #2e343c;
+  --border: #2a3037;
+  --text: #ece7df;
+  --text-muted: #989289;
+  --accent: #3fb6a8;
+  --accent-hover: #4ec7b9;
+  --accent-soft: rgba(63, 182, 168, 0.16);
+  --accent-text: #0b1615;
+  --hl-selected: rgba(56, 163, 232, 0.28);
+  --hl-playing: rgba(63, 182, 168, 0.28);
+  --ink-color: #eae4d8;
+  --img-filter: invert(1) brightness(0.92) sepia(0.1);
+}
+
+html[data-theme="darker_night"] {
+  --bg: #070809;
+  --surface: #101215;
+  --surface-alt: #171a1e;
+  --popover: #14171b;
+  --page-bg: #0b0c0e;
+  --page-frame: #22262c;
+  --border: #1e2228;
+  --text: #d6d0c6;
+  --text-muted: #847f77;
+  --accent: #38a89a;
+  --accent-hover: #48baac;
+  --accent-soft: rgba(56, 168, 154, 0.18);
+  --accent-text: #ffffff;
+  --hl-selected: rgba(56, 163, 232, 0.26);
+  --hl-playing: rgba(56, 168, 154, 0.28);
+  --ink-color: #c8c2b8;
+  --img-filter: invert(1) brightness(0.82) sepia(0.1);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: calc(15px * var(--font-scale));
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-quran {
+  font-family: var(--font-quran);
+}
+
+.font-numbers {
+  font-family: var(--font-numbers);
+}
+
+.font-titles {
+  font-family: var(--font-titles);
+}
+
+.mushaf-line-img {
+  filter: var(--img-filter);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
