@@ -216,6 +216,21 @@ pub fn get_page(page_number: i32, state: State<'_, AppState>) -> Result<MushafPa
 }
 
 #[tauri::command]
+pub fn get_verse_by_ref(
+    chapter_number: i32,
+    verse_number: i32,
+    state: State<'_, AppState>,
+) -> Result<Option<Verse>, String> {
+    let quran_guard = state.quran.lock().map_err(|e| e.to_string())?;
+    let quran = quran_guard
+        .as_ref()
+        .ok_or_else(|| "قاعدة بيانات القرآن غير متوفرة".to_string())?;
+    quran
+        .get_verse_by_ref(chapter_number, verse_number)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn search_verses(
     query: String,
     limit: Option<usize>,

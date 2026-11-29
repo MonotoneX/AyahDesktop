@@ -220,6 +220,7 @@ pub fn run(context: tauri::Context) {
         .invoke_handler(tauri::generate_handler![
             commands::get_bootstrap,
             commands::get_page,
+            commands::get_verse_by_ref,
             commands::search_verses,
             commands::get_tafsir,
             commands::download_book,

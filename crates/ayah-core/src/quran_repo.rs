@@ -211,6 +211,26 @@ impl QuranRepository {
         }
     }
 
+    pub fn get_verse_by_ref(
+        &self,
+        chapter_number: i32,
+        verse_number: i32,
+    ) -> Result<Option<Verse>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT verse_id, human_readable_id, chapter_number, verse_number, page_number,
+                    part_number, quarter_id, section_id, text, text_without_tashkil,
+                    uthmanic_hafs_text, hafs_smart_text, searchable_text,
+                    marker_line, marker_x, marker_y, marker_code_point
+             FROM verses WHERE chapter_number = ?1 AND verse_number = ?2
+             LIMIT 1",
+        )?;
+        let mut rows = stmt.query_map(params![chapter_number, verse_number], map_verse_row)?;
+        match rows.next() {
+            Some(res) => Ok(Some(res?)),
+            None => Ok(None),
+        }
+    }
+
     pub fn get_verses_by_ids(&self, ids: &[i32]) -> Result<Vec<Verse>> {
         let mut out = Vec::with_capacity(ids.len());
         for &id in ids {
