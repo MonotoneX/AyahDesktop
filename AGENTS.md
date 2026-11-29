@@ -1,0 +1,159 @@
+# AGENTS.md — AyahDesktop
+
+This file captures the architecture, domain conventions, build workflows, and technical gotchas for **AyahDesktop**, an Arabic-first cross-platform desktop port of the Android **Ayah** (`com.ayah` v7.8.2) Quran application built with **Rust + Tauri v2 + React 19**.
+
+---
+
+## 1. Repository Layout & Architecture
+
+This workspace uses the standard **Tauri v2 CLI layout** with a thin `src-tauri/` shell and all Rust logic cleanly separated under `crates/`:
+
+```text
+AyahDesktop/
+├── Cargo.toml                  # Rust workspace root (members: ayah-core, ayah-desktop, src-tauri)
+├── package.json                # Root frontend package (Vite, React 19, Tauri CLI)
+├── vite.config.ts              # Vite + React Compiler + Tailwind v4
+├── index.html                  # RTL Arabic shell + theme-aware splash before hydration
+├── src/                        # Frontend application (TypeScript + React 19)
+│   ├── router.tsx              # TanStack Router (memory history) + RootShell & ReaderPage
+│   ├── index.css               # Themes, Noto Naskh Arabic fonts, Mushaf fonts, touch CSS
+│   ├── lib/
+│   │   ├── tauri.ts            # Typed Tauri `invoke()` wrappers + `assetBaseUrl()`
+│   │   └── utils.ts            # `cn()`, Western Arabic numeral formatter (`toAr`), time formatting
+│   ├── state/atoms.ts          # Effect Atoms (`bootstrapAtom`, `pageAtomFamily`, `tafsirEntriesAtom`, `searchResultsAtom`)
+│   ├── store/useAyahStore.ts   # Zustand global store (settings, bookmarks, playbackConfig, UI state)
+│   └── components/
+│       ├── MushafView.tsx      # 15-line Mushaf image & reflow renderer, ornaments, RTL touch swipe
+│       ├── Sidebar.tsx         # Right column: Search, Suras, Parts, Bookmarks, Favorites, Notes, Khatmah + Audio dock
+│       ├── TafsirPanel.tsx     # Left column: multi-Tafsir picker/reorder, rich formatting, verse actions
+│       ├── AudioPlayerBar.tsx  # Right-column audio dock + range/repeat playback engine
+│       ├── PlayUntilDialog.tsx # "تشغيل إلى…" stop-target dialog (page/sura/continuous/custom)
+│       ├── PlaybackConfigDialog.tsx # "إعدادات التلاوة" range + per-verse & per-range repeat dialog
+│       ├── SettingsDialog.tsx  # Theme, zoom, font scale, render mode, backup import/export
+│       └── ui/                 # shadcn-style themed primitives (`button`, `dialog`, `input`, `select`, `slider`)
+├── crates/
+│   ├── ayah-core/              # Pure Rust data layer (SQLite repos, CDN URLs, asset discovery, models)
+│   │   ├── src/
+│   │   │   ├── assets.rs       # Bundled font bytes + `locate_assets_dir()` & `user_data_dir()`
+│   │   │   ├── quran_repo.rs   # `quran.db` queries (pages, highlights, chapter headers, verses, search)
+│   │   │   ├── tafsir_repo.rs  # `ar-mokhtasar.db`, `en-saheeh.db`, downloaded tafsir books + `emphases`
+│   │   │   ├── audio.rs        # `audio.db` queries (reciters, tracks, 249k verse timings)
+│   │   │   ├── user_repo.rs    # User SQLite DB (settings, 4-color bookmarks, favorites, notes, khatmah)
+│   │   │   ├── cdn.rs          # Official Ayah CDN URL builders (MP3 audio & downloadable tafsir zips)
+│   │   │   └── models.rs       # Shared serde DTOs
+│   │   └── tests/core_tests.rs # Integration tests against bundled SQLite DBs
+│   └── ayah-desktop/           # Tauri backend logic (IPC commands, `ayah://` asset protocol, loopback HTTP Range audio server)
+│       └── src/
+│           ├── lib.rs          # `run(tauri::Context)`, `ayah://` handler, `127.0.0.1:0` HTTP 206 Range server
+│           └── commands.rs     # All `#[tauri::command]` handlers
+├── src-tauri/                  # Thin Tauri v2 CLI shell
+│   ├── tauri.conf.json         # App metadata, devUrl, frontendDist, icons, bundled `resources`
+│   ├── capabilities/default.json
+│   ├── icons/                  # Desktop `.ico`, `.icns`, and PNG icon set
+│   └── src/
+│       ├── lib.rs              # Calls `ayah_desktop::run(tauri::generate_context!())`
+│       └── main.rs             # Desktop entry point
+├── assets/                     # Runtime & embedded assets
+│   ├── databases/              # `quran.db`, `audio.db`, `ar-mokhtasar.db`, `en-saheeh.db`, `quran-text.db`
+│   ├── fonts/                  # `NotoNaskhArabic-*`, `hafs_smart_08.ttf`, `quran_numbers.ttf`, `quran_titles.ttf`
+│   ├── books/books.json        # Tafsir & translation catalog
+│   └── quran-images/           # GITIGNORED: 604 folders × 15 Mushaf line PNGs (~113 MiB)
+└── scripts/                    # Asset extraction & Realm→SQLite conversion scripts
+```
+
+---
+
+## 2. Git & Asset Hygiene Rules
+
+- **Current active branch:** `feat/tauri` (legacy `iced` prototype lives on `master` and is abandoned).
+- **Commit incrementally** in logical chunks — avoid giant monolithic commits.
+- **Never commit** gitignored / generated / proprietary binaries:
+  - `./decompiled/` (decompiled `ayah-7-8-2.apk`, kept locally as reference only)
+  - `*.apk`
+  - `/assets/quran-images/` (~113 MiB of extracted PNGs; bundled at build time via `tauri.conf.json`)
+  - `/target/`, `/dist/`, `node_modules/`
+- **Bundled resources at runtime:** `src-tauri/tauri.conf.json` bundles `../assets/databases` and `../assets/quran-images` into `assets/databases` and `assets/quran-images`. `ayah_core::assets::locate_assets_dir()` checks:
+  1. `AYAH_ASSETS_DIR` env var
+  2. `./assets`
+  3. `$APPDIR/usr/lib/Ayah/assets` (Linux AppImage)
+  4. `<exe_dir>/assets` (Windows NSIS), `<exe_dir>/../lib/Ayah/assets` (Linux AppImage/`.deb`), `<exe_dir>/../Resources/assets` (macOS `.app`)
+  5. `CARGO_MANIFEST_DIR/../../assets` (dev runs)
+
+---
+
+## 3. Product & UX Conventions (User Requirements)
+
+Keep these user-specified requirements intact when modifying the UI:
+
+1. **Arabic RTL UI & Typography:**
+   - UI font: **`Noto Naskh Arabic`** (`NotoNaskhArabic-Regular.ttf` / `NotoNaskhArabic-Bold.ttf`).
+   - Numerals: **Western Arabic numerals (`0-9`)** everywhere in UI (`toAr()` returns `String(n)`), while Mushaf verse rosettes use the authentic `QuranNumbers` glyph font (`marker_code_point`).
+   - Authentic Android Ayah terminology: `تشغيل إلى…`, `إعدادات التلاوة`, `نطاق التلاوة`, `بداية النطاق`, `نهاية النطاق`, `التكرار`, `تكرار الآية`, `تكرار النطاق`, `نهاية الصفحة`, `نهاية السورة`, `تلاوة مستمرة`.
+2. **Mushaf Rendering (`MushafView.tsx`):**
+   - Preserve exact `1440 / 3480` 15-line Mushaf image aspect ratio (never stretch).
+   - Ornaments: `verse_marker` rosette with breathing padding (replaced by an orange star when the verse is favorited), `chapter_header` banner **only on empty lines (`lineHls.length === 0`) whose chapter has verses on that page** (filters out spurious 1405H end-of-chapter metadata like page 207 line 14), and `page_marker` footer aligned **right on odd pages, left on even pages**.
+   - Multi-row verse hover highlights all line segments of that verse together, restricted to mouse pointers (`pointerType === "mouse"`) so touch taps don't leave sticky hover states.
+   - Show a 15-line skeleton (`MushafPageSkeleton`) while a page is loading, and preload adjacent pages in the background.
+3. **Playback Rules (`AudioPlayerBar.tsx`, `TafsirPanel.tsx`, `PlaybackConfigDialog.tsx`):**
+   - **Playback controls (Play/Pause, Stop, Prev/Next verse, Seek bar, Status) are ONLY visible and clickable when a track is active (`playingChapter != null`).**
+   - **The ONLY way to start a track is via `استماع` (Play) or `تشغيل إلى…` (Play Until) after selecting a verse.** Neither `Space` nor `PlaybackConfigDialog` may start a track when idle.
+   - Pressing download on an already-downloaded chapter must **not** interrupt playback — only show the toast `"هذه السورة محمّلة مسبقًا"`.
+   - Reciter dropdown is grouped by `category`: `تلاوات` (`quran-hafs`), `التفسير الصوتي` (`ar`), `ترجمة إنجليزية` (`en`).
+4. **Tafsir & Bookmarks (`TafsirPanel.tsx`):**
+   - Multi-Tafsir selection with user-chosen display order (`selected_book_ids`), rich Android-style `emphases` colouring (`{...}` / `﴿...﴾` in accent teal, footnotes muted).
+   - 4-color bookmark popover is viewport-clamped (`fixed`) so it never clips at large font scales, shows linked chapter/verse/page for each slot, and uses 2-step click-outside dismissal (1st click closes popover, 2nd click deselects verse).
+5. **Responsive Sidebars & Touch Support:**
+   - Remember desktop sidebar open/closed preferences in `localStorage` (`ayah_pref_sidebar`, `ayah_pref_tafsir`); collapse into overlay drawers on narrow screens and restore desktop layout when maximized again.
+   - **RTL touch swipe** on `MushafView`: swipe right (`dx > 0`) → next page, swipe left (`dx < 0`) → previous page, with damped live drag feedback and synthetic click suppression.
+   - Overlay sidebars support swipe-to-dismiss; `@media (pointer: coarse)` enlarges tap targets (`min-height: 42px`) and slider thumbs (`20×20px`).
+
+---
+
+## 4. Technical Gotchas & Platform Notes
+
+- **WebKitGTK / GStreamer `<audio>` cannot play custom URI schemes (`ayah://`):**
+  - `crates/ayah-desktop/src/lib.rs` spawns a lightweight loopback HTTP/1.1 server on `127.0.0.1:0` with full `206 Partial Content` Range support to serve locally downloaded MP3s (`http://127.0.0.1:<port>/audio-cache/{reciter}/{chapter:03}_{version}.mp3`). Do not switch local audio back to `ayah://`.
+- **Windows WebView2 custom protocol origin:**
+  - `assetBaseUrl()` in `src/lib/tauri.ts` returns `http://ayah.localhost` on Windows and `ayah://localhost` on Linux/macOS.
+- **WebKitGTK streaming audio quirks (`AudioPlayerBar.tsx`):**
+  - Streaming MP3s over HTTPS often report `duration = 0/NaN/Infinity` initially — always fall back to `track.end_time` from `audio.db`.
+  - WebKitGTK resets `currentTime` to `0` on initial stream start — `pendingSeekRef` re-applies the target verse timestamp across `loadedmetadata`, `playing`, and `timeupdate`.
+- **Linux `rodio` / ALSA:**
+  - `rodio` is behind an optional `native-audio` feature on Linux in `crates/ayah-core/Cargo.toml` (Tauri uses HTML5 `<audio>`, not `rodio`).
+- **Native `<select>` on Linux GTK dark mode:**
+  - Never use raw `<select>` — GTK renders white-on-white dropdowns in dark themes. Always use our themed `src/components/ui/select.tsx`.
+- **Cargo build speed:**
+  - Root `Cargo.toml` sets `[profile.dev.package."*"] debug = false; opt-level = 1` to keep incremental dev builds fast. Avoid switching between host shell and `nix-shell` in the same `target/` dir, as changing `CC`/`PKG_CONFIG_PATH` invalidates all crate caches.
+
+---
+
+## 5. Development, Testing & Packaging Commands
+
+Make sure `$HOME/.cargo/bin` is on `PATH`.
+
+### Development & Verification
+```bash
+# Run full desktop app with Vite HMR dev server
+npx tauri dev
+
+# Frontend type-check + production bundle
+npm run build
+
+# Rust workspace check & unit/integration tests (7 tests in ayah-core)
+cargo check --workspace
+cargo test --workspace
+```
+
+### Build Self-Contained Linux AppImage
+> **Important on Ubuntu 24.04+ / 26.04+:** Pass `NO_STRIP=true` so `linuxdeploy`'s bundled `strip` does not fail on `.relr.dyn` sections.
+```bash
+NO_STRIP=true npx tauri build --bundles appimage
+# Output: target/release/bundle/appimage/Ayah_0.1.0_amd64.AppImage
+```
+
+### Cross-Compile Windows Installer (NSIS `.exe`) from Linux
+Requires `nsis`, `lld`, `llvm`, `clang` (`sudo apt-get install -y nsis lld llvm clang`), `rustup target add x86_64-pc-windows-msvc`, and `cargo install --locked cargo-xwin`:
+```bash
+npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
+# Output: target/x86_64-pc-windows-msvc/release/bundle/nsis/Ayah_0.1.0_x64-setup.exe
+```
