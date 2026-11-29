@@ -7,7 +7,12 @@
     <script>
       try {
         var t = localStorage.getItem("ayah_theme");
-        if (t === "light" || t === "dark" || t === "darker_night") {
+        if (t === "system") {
+          var dark =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+        } else if (t === "light" || t === "dark" || t === "darker_night") {
           document.documentElement.dataset.theme = t;
         }
       } catch (e) {}

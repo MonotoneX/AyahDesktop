@@ -315,10 +315,11 @@ impl KhatmahPlan {
     }
 }
 
-/// App visual theme (mirrors Ayah's Light / Dark / Darker Night modes).
+/// App visual theme (mirrors Ayah's System / Light / Dark / Darker Night modes).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeMode {
+    System,
     #[default]
     Light,
     Dark,
@@ -328,6 +329,7 @@ pub enum ThemeMode {
 impl ThemeMode {
     pub fn arabic_label(&self) -> &'static str {
         match self {
+            ThemeMode::System => "النظام",
             ThemeMode::Light => "نهاري (ورقي)",
             ThemeMode::Dark => "ليلي",
             ThemeMode::DarkerNight => "ليلي داكن",
@@ -336,9 +338,10 @@ impl ThemeMode {
 
     pub fn next(&self) -> Self {
         match self {
+            ThemeMode::System => ThemeMode::Light,
             ThemeMode::Light => ThemeMode::Dark,
             ThemeMode::Dark => ThemeMode::DarkerNight,
-            ThemeMode::DarkerNight => ThemeMode::Light,
+            ThemeMode::DarkerNight => ThemeMode::System,
         }
     }
 }

@@ -31,7 +31,8 @@ export function SettingsDialog() {
   };
 
   const themes: { id: ThemeMode; label: string }[] = [
-    { id: "light", label: "نهاري (ورقي)" },
+    { id: "system", label: "النظام" },
+    { id: "light", label: "نهاري" },
     { id: "dark", label: "ليلي" },
     { id: "darker_night", label: "ليلي داكن" },
   ];

@@ -187,7 +187,7 @@ export interface KhatmahPlan {
   updated_at: number;
 }
 
-export type ThemeMode = "light" | "dark" | "darker_night";
+export type ThemeMode = "system" | "light" | "dark" | "darker_night";
 export type MushafRenderMode = "mushaf_images" | "uthmanic_text";
 
 export interface AppSettings {
