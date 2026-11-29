@@ -281,15 +281,11 @@ export function AudioPlayerBar({
 
   const handleTogglePlayPause = () => {
     const el = audioRef.current;
-    if (!el) return;
+    if (!el || playingChapter == null) return;
     if (!el.paused) {
       el.pause();
-    } else if (el.src && playingChapter != null) {
+    } else if (el.src) {
       void el.play();
-    } else {
-      const ch = selectedVerse?.chapter_number ?? currentPageFirstChapter;
-      const vid = selectedVerse?.verse_id ?? currentPageFirstVerseId;
-      void startPlayback(ch, vid);
     }
   };
 
@@ -334,6 +330,7 @@ export function AudioPlayerBar({
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (playingChapter == null) return;
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === " ") {
@@ -373,6 +370,16 @@ export function AudioPlayerBar({
 
   const effectiveDuration =
     Number.isFinite(duration) && duration > 0 ? duration : trackEndTime;
+
+  const hasActiveTrack = playingChapter != null;
+
+  const commitSeek = (val: number) => {
+    if (audioRef.current) {
+      pendingSeekRef.current = null;
+      audioRef.current.currentTime = val;
+    }
+    isSeekingRef.current = false;
+  };
 
   return (
     <div className="flex shrink-0 flex-col gap-2 border-t border-[var(--border)] bg-[var(--surface-alt)]/55 px-3 py-2.5">
@@ -473,84 +480,89 @@ export function AudioPlayerBar({
         </div>
       )}
 
-      {/* Controls + Status */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 rounded-full"
-            onClick={() => seekRelativeVerse(-1)}
-            title="الآية السابقة"
-          >
-            <SkipForward className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="accent"
-            size="icon"
-            className="h-9 w-9 rounded-full"
-            onClick={handleTogglePlayPause}
-            title="تشغيل / إيقاف مؤقت (Space)"
-          >
-            {isPlaying ? (
-              <Pause className="h-4 w-4 fill-current" />
-            ) : (
-              <Play className="h-4 w-4 fill-current" />
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 rounded-full"
-            onClick={handleStop}
-            title="إيقاف"
-          >
-            <Square className="h-3.5 w-3.5 fill-current" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 rounded-full"
-            onClick={() => seekRelativeVerse(1)}
-            title="الآية التالية"
-          >
-            <SkipBack className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+      {/* Playback Controls + Seek Bar: ONLY visible and clickable while a track is active */}
+      {hasActiveTrack && (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-full"
+                onClick={() => seekRelativeVerse(-1)}
+                title="الآية السابقة"
+              >
+                <SkipForward className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                variant="accent"
+                size="icon"
+                className="h-9 w-9 rounded-full"
+                onClick={handleTogglePlayPause}
+                title="تشغيل / إيقاف مؤقت (Space)"
+              >
+                {isPlaying ? (
+                  <Pause className="h-4 w-4 fill-current" />
+                ) : (
+                  <Play className="h-4 w-4 fill-current" />
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-full"
+                onClick={handleStop}
+                title="إيقاف"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-full"
+                onClick={() => seekRelativeVerse(1)}
+                title="الآية التالية"
+              >
+                <SkipBack className="h-3.5 w-3.5" />
+              </Button>
+            </div>
 
-        <span className="truncate text-[0.76rem] font-medium text-[var(--text-muted)]">
-          {statusText}
-        </span>
-      </div>
+            <span className="truncate text-[0.76rem] font-medium text-[var(--text-muted)]">
+              {statusText}
+            </span>
+          </div>
 
-      {/* Progress / Seek Bar with accurate total duration */}
-      <div className="flex items-center gap-2" dir="ltr">
-        <span className="w-10 text-center text-[0.72rem] tabular-nums text-[var(--text-muted)]">
-          {formatTime(currentTime)}
-        </span>
-        <Slider
-          min={0}
-          max={effectiveDuration || 100}
-          step={0.1}
-          value={Math.min(currentTime, effectiveDuration || currentTime)}
-          className="flex-1"
-          onChange={(e) => {
-            isSeekingRef.current = true;
-            setCurrentTime(Number(e.target.value));
-          }}
-          onMouseUp={(e) => {
-            const val = Number((e.target as HTMLInputElement).value);
-            if (audioRef.current) {
-              pendingSeekRef.current = null;
-              audioRef.current.currentTime = val;
-            }
-            isSeekingRef.current = false;
-          }}
-        />
-        <span className="w-10 text-center text-[0.72rem] tabular-nums text-[var(--text-muted)]">
-          {formatTime(effectiveDuration)}
-        </span>
-      </div>
+          {/* Progress / Seek Bar with accurate total duration & touch support */}
+          <div className="flex items-center gap-2" dir="ltr">
+            <span className="w-10 text-center text-[0.72rem] tabular-nums text-[var(--text-muted)]">
+              {formatTime(currentTime)}
+            </span>
+            <Slider
+              min={0}
+              max={effectiveDuration || 100}
+              step={0.1}
+              value={Math.min(currentTime, effectiveDuration || currentTime)}
+              className="flex-1"
+              onChange={(e) => {
+                isSeekingRef.current = true;
+                setCurrentTime(Number(e.target.value));
+              }}
+              onPointerUp={(e) =>
+                commitSeek(Number((e.target as HTMLInputElement).value))
+              }
+              onTouchEnd={(e) =>
+                commitSeek(Number((e.target as HTMLInputElement).value))
+              }
+              onPointerCancel={() => {
+                isSeekingRef.current = false;
+              }}
+            />
+            <span className="w-10 text-center text-[0.72rem] tabular-nums text-[var(--text-muted)]">
+              {formatTime(effectiveDuration)}
+            </span>
+          </div>
+        </>
+      )}
 
       <audio
         ref={audioRef}
@@ -652,7 +664,11 @@ export function AudioPlayerBar({
                 return;
               }
             }
-            setAudioState({ isPlaying: false });
+            setAudioState({
+              playingChapter: null,
+              playingVerseId: null,
+              isPlaying: false,
+            });
             rangeRepeatDoneRef.current = 1;
             setRangeRepeatIdx(1);
             showToast("انتهى نطاق التلاوة");
@@ -675,7 +691,11 @@ export function AudioPlayerBar({
           ) {
             void startPlayback(playingChapter + 1, null);
           } else {
-            setAudioState({ playingVerseId: null });
+            setAudioState({
+              playingChapter: null,
+              playingVerseId: null,
+              isPlaying: false,
+            });
           }
         }}
         onTimeUpdate={async (e) => {
@@ -773,7 +793,11 @@ export function AudioPlayerBar({
                   }
                 } else {
                   el.pause();
-                  setAudioState({ isPlaying: false });
+                  setAudioState({
+                    playingChapter: null,
+                    playingVerseId: null,
+                    isPlaying: false,
+                  });
                   rangeRepeatDoneRef.current = 1;
                   setRangeRepeatIdx(1);
                   showToast("انتهى نطاق التلاوة");

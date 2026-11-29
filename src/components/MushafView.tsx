@@ -190,12 +190,18 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                         left: `${hl.left_x * 100}%`,
                         width: `${Math.max(0.5, (hl.right_x - hl.left_x) * 100)}%`,
                       }}
-                      onMouseEnter={() => setHoveredVerseId(hl.verse_id)}
-                      onMouseLeave={() =>
-                        setHoveredVerseId((cur) =>
-                          cur === hl.verse_id ? null : cur
-                        )
-                      }
+                      onPointerEnter={(e) => {
+                        if (e.pointerType === "mouse") {
+                          setHoveredVerseId(hl.verse_id);
+                        }
+                      }}
+                      onPointerLeave={(e) => {
+                        if (e.pointerType === "mouse") {
+                          setHoveredVerseId((cur) =>
+                            cur === hl.verse_id ? null : cur
+                          );
+                        }
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         const v = pageData.verses.find(
@@ -395,14 +401,31 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
 
 interface MushafViewProps {
   pageNumber: number;
+  onNextPage: () => void;
+  onPrevPage: () => void;
 }
 
-export function MushafView({ pageNumber }: MushafViewProps) {
+export function MushafView({
+  pageNumber,
+  onNextPage,
+  onPrevPage,
+}: MushafViewProps) {
   const dualPage = useAyahStore((s) => s.settings.dual_page);
   const selectVerse = useAyahStore((s) => s.selectVerse);
   const rightNum =
     dualPage && pageNumber % 2 === 0 ? Math.max(1, pageNumber - 1) : pageNumber;
   const leftNum = dualPage && rightNum < 604 ? rightNum + 1 : null;
+
+  // Touch swipe state for RTL Mushaf page turning
+  const touchStartRef = React.useRef<{
+    x: number;
+    y: number;
+    time: number;
+    axis: "none" | "x" | "y";
+  } | null>(null);
+  const suppressClickUntilRef = React.useRef(0);
+  const [dragOffsetX, setDragOffsetX] = React.useState(0);
+  const [isDragging, setIsDragging] = React.useState(false);
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
@@ -415,12 +438,100 @@ export function MushafView({ pageNumber }: MushafViewProps) {
     return () => clearTimeout(timer);
   }, [rightNum]);
 
+  const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (e.touches.length !== 1) {
+      touchStartRef.current = null;
+      setDragOffsetX(0);
+      setIsDragging(false);
+      return;
+    }
+    const t = e.touches[0];
+    touchStartRef.current = {
+      x: t.clientX,
+      y: t.clientY,
+      time: performance.now(),
+      axis: "none",
+    };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLElement>) => {
+    const start = touchStartRef.current;
+    if (!start || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+
+    if (start.axis === "none") {
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+      start.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+    }
+
+    if (start.axis === "x") {
+      setIsDragging(true);
+      const damped = Math.max(-130, Math.min(130, dx * 0.45));
+      setDragOffsetX(damped);
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    setIsDragging(false);
+    setDragOffsetX(0);
+
+    if (!start || start.axis !== "x") return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+
+    const dx = t.clientX - start.x;
+    const dt = Math.max(1, performance.now() - start.time);
+    const velocity = Math.abs(dx) / dt;
+
+    // Suppress trailing synthetic click after any horizontal swipe
+    suppressClickUntilRef.current = performance.now() + 220;
+
+    if (Math.abs(dx) >= 55 || (Math.abs(dx) >= 28 && velocity >= 0.35)) {
+      // RTL Mushaf book direction:
+      // Swipe right (finger moves left -> right, dx > 0) reveals next page on the left.
+      // Swipe left  (finger moves right -> left, dx < 0) reveals previous page on the right.
+      if (dx > 0) {
+        onNextPage();
+      } else {
+        onPrevPage();
+      }
+    }
+  };
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = null;
+    setIsDragging(false);
+    setDragOffsetX(0);
+  };
+
   return (
     <section
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
+      onClickCapture={(e) => {
+        if (performance.now() < suppressClickUntilRef.current) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      }}
       onClick={() => selectVerse(null)}
-      className="flex min-h-0 min-w-0 flex-1 items-start justify-center overflow-y-auto overflow-x-auto px-6 py-5"
+      className="flex min-h-0 min-w-0 flex-1 touch-pan-y items-start justify-center overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-6 sm:py-5"
     >
-      <div className="flex flex-wrap items-start justify-center gap-5 pb-6">
+      <div
+        style={{
+          transform: dragOffsetX !== 0 ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
+        }}
+        className={cn(
+          "flex w-full flex-wrap items-start justify-center gap-5 pb-6",
+          !isDragging && "transition-transform duration-200 ease-out"
+        )}
+      >
         <MushafPageCard pageNumber={rightNum} dualPage={dualPage} />
         {leftNum && <MushafPageCard pageNumber={leftNum} dualPage={dualPage} />}
       </div>

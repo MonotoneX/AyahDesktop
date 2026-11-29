@@ -115,6 +115,36 @@ body,
   font-family: var(--font-ui);
   font-size: calc(15px * var(--font-scale));
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* Touch-enabled devices (tablets, 2-in-1s, touchscreens): larger hit targets & smooth feedback */
+@media (pointer: coarse) {
+  button,
+  [role="button"],
+  input[type="text"],
+  input[type="number"],
+  select {
+    min-height: 42px;
+  }
+
+  input[type="range"] {
+    height: 28px;
+    background: transparent;
+  }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border);
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    margin-top: -7px;
+  }
 }
 
 .font-quran {

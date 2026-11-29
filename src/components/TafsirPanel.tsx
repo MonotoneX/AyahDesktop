@@ -322,9 +322,31 @@ export function TafsirPanel({
     showToast(`تم حفظ ${label}`);
   };
 
+  const swipeStartRef = React.useRef<{ x: number; y: number } | null>(null);
+
   return (
     <aside
       aria-hidden={!open}
+      onTouchStart={(e) => {
+        if (!overlay || e.touches.length !== 1) return;
+        swipeStartRef.current = {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+        };
+      }}
+      onTouchEnd={(e) => {
+        const s = swipeStartRef.current;
+        swipeStartRef.current = null;
+        if (!overlay || !s) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        const dx = t.clientX - s.x;
+        const dy = t.clientY - s.y;
+        // Left Tafsir panel slides out to the left when swiped left
+        if (dx < -65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          onClose();
+        }
+      }}
       className={cn(
         "flex h-full w-[405px] max-w-[90vw] shrink-0 flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] transition-[margin,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
         overlay

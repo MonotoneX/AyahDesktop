@@ -22,6 +22,7 @@ interface SidebarProps {
   footer?: React.ReactNode;
   hidden?: boolean;
   overlay?: boolean;
+  onClose?: () => void;
 }
 
 const TABS: { id: SidebarTab; label: string }[] = [
@@ -41,6 +42,7 @@ export function Sidebar({
   footer,
   hidden = false,
   overlay = false,
+  onClose,
 }: SidebarProps) {
   const chapters = useAyahStore((s) => s.chapters);
   const parts = useAyahStore((s) => s.parts);
@@ -126,9 +128,31 @@ export function Sidebar({
       )
     : [];
 
+  const swipeStartRef = React.useRef<{ x: number; y: number } | null>(null);
+
   return (
     <aside
       aria-hidden={hidden}
+      onTouchStart={(e) => {
+        if (!overlay || e.touches.length !== 1) return;
+        swipeStartRef.current = {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+        };
+      }}
+      onTouchEnd={(e) => {
+        const s = swipeStartRef.current;
+        swipeStartRef.current = null;
+        if (!overlay || !s || !onClose) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        const dx = t.clientX - s.x;
+        const dy = t.clientY - s.y;
+        // Right sidebar slides out to the right when swiped right
+        if (dx > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          onClose();
+        }
+      }}
       className={cn(
         "flex h-full w-[335px] max-w-[88vw] shrink-0 flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface)] transition-[margin,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
         overlay

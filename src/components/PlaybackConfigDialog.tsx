@@ -31,6 +31,7 @@ export function PlaybackConfigDialog() {
   const config = useAyahStore((s) => s.playbackConfig);
   const chapters = useAyahStore((s) => s.chapters);
   const selectedVerse = useAyahStore((s) => s.selectedVerse);
+  const playingChapter = useAyahStore((s) => s.playingChapter);
   const lastPage = useAyahStore((s) => s.settings.last_page);
 
   const setPlaybackConfigOpen = useAyahStore((s) => s.setPlaybackConfigOpen);
@@ -352,11 +353,18 @@ export function PlaybackConfigDialog() {
             إعادة ضبط
           </Button>
           <div className="flex items-center gap-2">
-            <Button onClick={() => applyAndOptionallyPlay(false)}>حفظ</Button>
-            <Button variant="accent" onClick={() => applyAndOptionallyPlay(true)}>
-              <Play className="h-4 w-4 fill-current" />
-              تطبيق وتشغيل
+            <Button
+              variant={playingChapter == null ? "accent" : "default"}
+              onClick={() => applyAndOptionallyPlay(false)}
+            >
+              حفظ
             </Button>
+            {playingChapter != null && (
+              <Button variant="accent" onClick={() => applyAndOptionallyPlay(true)}>
+                <Play className="h-4 w-4 fill-current" />
+                تطبيق وتشغيل
+              </Button>
+            )}
           </div>
         </div>
       </div>

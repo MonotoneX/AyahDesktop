@@ -279,24 +279,27 @@ function ReaderPage() {
 
   return (
     <>
-      {/* Clean Minimal Topbar */}
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2">
-        <div className="flex items-center gap-3">
+      {/* Clean Minimal Topbar (responsive for desktop & touch tablets) */}
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Button
             variant={sidebarOpen ? "accent" : "default"}
             size="sm"
             onClick={handleToggleSidebar}
+            title="الفهرس"
           >
             <Menu className="h-4 w-4" />
-            الفهرس
+            <span className="hidden sm:inline">الفهرس</span>
           </Button>
-          <div className="flex items-center gap-2.5">
-            <span className="text-[1.4rem] font-extrabold leading-none text-[var(--accent)]">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <span className="text-[1.3rem] font-extrabold leading-none text-[var(--accent)] sm:text-[1.4rem]">
               آية
             </span>
-            <div className="flex flex-col leading-tight">
-              <span className="text-[0.94rem] font-bold">{headerSura}</span>
-              <span className="text-[0.76rem] text-[var(--text-muted)]">
+            <div className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-[0.88rem] font-bold sm:text-[0.94rem]">
+                {headerSura}
+              </span>
+              <span className="truncate text-[0.72rem] text-[var(--text-muted)] sm:text-[0.76rem]">
                 {headerSub}
               </span>
             </div>
@@ -304,14 +307,14 @@ function ReaderPage() {
         </div>
 
         {/* Center RTL Page Switcher */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Button
             size="sm"
             onClick={() => goToPage(pageNumber - step)}
-            title="الصفحة السابقة (سهم يمين)"
+            title="الصفحة السابقة (سهم يمين أو سحب لليسار)"
           >
             <ChevronRight className="h-4 w-4" />
-            السابقة
+            <span className="hidden md:inline">السابقة</span>
           </Button>
           <form
             className="flex items-center gap-1.5"
@@ -326,24 +329,24 @@ function ReaderPage() {
               inputMode="numeric"
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value)}
-              className="h-8 w-14 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] text-center text-[0.9rem] font-bold focus:border-[var(--accent)] focus:outline-none"
+              className="h-8 w-12 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] text-center text-[0.9rem] font-bold focus:border-[var(--accent)] focus:outline-none sm:w-14"
             />
-            <span className="text-[0.82rem] text-[var(--text-muted)]">
+            <span className="hidden text-[0.82rem] text-[var(--text-muted)] sm:inline">
               من 604
             </span>
           </form>
           <Button
             size="sm"
             onClick={() => goToPage(pageNumber + step)}
-            title="الصفحة التالية (سهم يسار)"
+            title="الصفحة التالية (سهم يسار أو سحب لليمين)"
           >
-            التالية
+            <span className="hidden md:inline">التالية</span>
             <ChevronLeft className="h-4 w-4" />
           </Button>
         </div>
 
         {/* Left Controls: Single/Double Page Toggle, Tafsir & Settings */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Button
             variant={settings.dual_page ? "accent" : "default"}
             size="sm"
@@ -355,15 +358,18 @@ function ReaderPage() {
             ) : (
               <FileText className="h-4 w-4" />
             )}
-            {settings.dual_page ? "صفحتان" : "صفحة"}
+            <span className="hidden md:inline">
+              {settings.dual_page ? "صفحتان" : "صفحة"}
+            </span>
           </Button>
           <Button
             variant={tafsirOpen ? "accent" : "default"}
             size="sm"
             onClick={handleToggleTafsir}
+            title="التفسير"
           >
             <BookOpen className="h-4 w-4" />
-            التفسير
+            <span className="hidden sm:inline">التفسير</span>
           </Button>
           <Button
             size="sm"
@@ -371,7 +377,7 @@ function ReaderPage() {
             title="الإعدادات"
           >
             <Settings className="h-4 w-4" />
-            الإعدادات
+            <span className="hidden md:inline">الإعدادات</span>
           </Button>
         </div>
       </header>
@@ -393,6 +399,7 @@ function ReaderPage() {
         <Sidebar
           hidden={!sidebarOpen}
           overlay={isCompact}
+          onClose={() => setSidebarOpen(false, false)}
           currentPage={pageNumber}
           currentPageChapters={pageData?.info.chapter_numbers ?? []}
           onGoToPage={goToPage}
@@ -407,7 +414,11 @@ function ReaderPage() {
           }
         />
 
-        <MushafView pageNumber={pageNumber} />
+        <MushafView
+          pageNumber={pageNumber}
+          onNextPage={() => goToPage(pageNumber + step)}
+          onPrevPage={() => goToPage(pageNumber - step)}
+        />
 
         <TafsirPanel
           currentPage={pageNumber}

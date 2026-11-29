@@ -9,7 +9,7 @@ export function Slider({ className, ...props }: SliderProps) {
     <input
       type="range"
       className={cn(
-        "h-1.5 cursor-pointer accent-[var(--accent)] rounded-lg bg-[var(--border)]",
+        "h-2 cursor-pointer touch-none accent-[var(--accent)] rounded-lg bg-[var(--border)]",
         className
       )}
       {...props}
