@@ -23,6 +23,7 @@ import { Input } from "./ui/input";
 
 interface TafsirPanelProps {
   currentPage: number;
+  overlay?: boolean;
 }
 
 const BOOKMARK_SLOTS: { color: BookmarkColor; label: string; dotClass: string }[] = [
@@ -32,7 +33,7 @@ const BOOKMARK_SLOTS: { color: BookmarkColor; label: string; dotClass: string }[
   { color: "amber", label: "الفاصل الذهبي", dotClass: "bg-[#d99b26]" },
 ];
 
-export function TafsirPanel({ currentPage }: TafsirPanelProps) {
+export function TafsirPanel({ currentPage, overlay = false }: TafsirPanelProps) {
   const books = useAyahStore((s) => s.books);
   const chapters = useAyahStore((s) => s.chapters);
   const selectedBookIds = useAyahStore((s) => s.settings.selected_book_ids);
@@ -178,7 +179,12 @@ export function TafsirPanel({ currentPage }: TafsirPanelProps) {
   };
 
   return (
-    <aside className="flex h-full w-[400px] shrink-0 flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--surface)]">
+    <aside
+      className={cn(
+        "flex h-full w-[400px] max-w-[90vw] shrink-0 flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--surface)]",
+        overlay && "absolute top-0 left-0 bottom-0 z-40 shadow-2xl"
+      )}
+    >
       {/* Header */}
       <div className="flex items-center justify-between px-4 pt-3 pb-2">
         <h2 className="text-[1rem] font-bold text-[var(--accent)]">

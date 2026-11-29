@@ -21,6 +21,7 @@ interface SidebarProps {
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   footer?: React.ReactNode;
   hidden?: boolean;
+  overlay?: boolean;
 }
 
 const TABS: { id: SidebarTab; label: string }[] = [
@@ -39,6 +40,7 @@ export function Sidebar({
   searchInputRef,
   footer,
   hidden = false,
+  overlay = false,
 }: SidebarProps) {
   const chapters = useAyahStore((s) => s.chapters);
   const parts = useAyahStore((s) => s.parts);
@@ -127,7 +129,8 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "flex h-full w-[335px] shrink-0 flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface)]",
+        "flex h-full w-[335px] max-w-[88vw] shrink-0 flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface)]",
+        overlay && "absolute top-0 right-0 bottom-0 z-40 shadow-2xl",
         hidden && "hidden"
       )}
     >

@@ -116,7 +116,35 @@ function ReaderPage() {
   const updateSettings = useAyahStore((s) => s.updateSettings);
 
   const [pageInput, setPageInput] = React.useState(String(pageNumber));
+  const [windowWidth, setWindowWidth] = React.useState(() => window.innerWidth);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+
+  // Responsive breakpoint: hide sidebars into overlay mode when space is too narrow for page + sidebars
+  const compactThreshold = settings.dual_page ? 1520 : 1220;
+  const isCompact = windowWidth < compactThreshold;
+  const prevCompactRef = React.useRef(isCompact);
+
+  React.useEffect(() => {
+    const onResize = () => setWindowWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  React.useEffect(() => {
+    if (isCompact && !prevCompactRef.current) {
+      setSidebarOpen(false);
+      setTafsirOpen(false);
+    }
+    prevCompactRef.current = isCompact;
+  }, [isCompact, setSidebarOpen, setTafsirOpen]);
+
+  // On initial mount in a narrow window, start with sidebars hidden
+  React.useEffect(() => {
+    if (window.innerWidth < compactThreshold) {
+      setSidebarOpen(false);
+      setTafsirOpen(false);
+    }
+  }, []);
 
   React.useEffect(() => {
     setPageInput(String(pageNumber));
@@ -135,9 +163,25 @@ function ReaderPage() {
       if (verse !== undefined) {
         selectVerse(verse);
       }
+      // In compact overlay mode, dismiss sidebar after choosing a page so the page is visible
+      if (window.innerWidth < (useAyahStore.getState().settings.dual_page ? 1520 : 1220)) {
+        setSidebarOpen(false);
+      }
     },
-    [navigate, selectVerse]
+    [navigate, selectVerse, setSidebarOpen]
   );
+
+  const handleToggleSidebar = () => {
+    const next = !sidebarOpen;
+    setSidebarOpen(next);
+    if (isCompact && next) setTafsirOpen(false);
+  };
+
+  const handleToggleTafsir = () => {
+    const next = !tafsirOpen;
+    setTafsirOpen(next);
+    if (isCompact && next) setSidebarOpen(false);
+  };
 
   // Global keyboard shortcuts
   React.useEffect(() => {
@@ -174,7 +218,12 @@ function ReaderPage() {
 
       if (e.key === "Escape") {
         if (!useAyahStore.getState().settingsOpen) {
-          selectVerse(null);
+          if (isCompact && (useAyahStore.getState().sidebarOpen || useAyahStore.getState().tafsirOpen)) {
+            setSidebarOpen(false);
+            setTafsirOpen(false);
+          } else {
+            selectVerse(null);
+          }
         }
         return;
       }
@@ -209,7 +258,7 @@ function ReaderPage() {
           <Button
             variant={sidebarOpen ? "accent" : "default"}
             size="sm"
-            onClick={() => setSidebarOpen(!sidebarOpen)}
+            onClick={handleToggleSidebar}
           >
             <Menu className="h-4 w-4" />
             الفهرس
@@ -284,7 +333,7 @@ function ReaderPage() {
           <Button
             variant={tafsirOpen ? "accent" : "default"}
             size="sm"
-            onClick={() => setTafsirOpen(!tafsirOpen)}
+            onClick={handleToggleTafsir}
           >
             <BookOpen className="h-4 w-4" />
             التفسير
@@ -300,10 +349,21 @@ function ReaderPage() {
         </div>
       </header>
 
-      {/* Main 3-Pane RTL Workspace (Audio Player docked in lower Right Column!) */}
-      <main className="flex min-h-0 flex-1 overflow-hidden">
+      {/* Main 3-Pane RTL Workspace (Overlays automatically in compact mode) */}
+      <main className="relative flex min-h-0 flex-1 overflow-hidden">
+        {isCompact && (sidebarOpen || tafsirOpen) && (
+          <div
+            onClick={() => {
+              setSidebarOpen(false);
+              setTafsirOpen(false);
+            }}
+            className="absolute inset-0 z-30 bg-black/45 backdrop-blur-[1px]"
+          />
+        )}
+
         <Sidebar
           hidden={!sidebarOpen}
+          overlay={isCompact}
           currentPage={pageNumber}
           currentPageChapters={pageData?.info.chapter_numbers ?? []}
           onGoToPage={goToPage}
@@ -320,7 +380,9 @@ function ReaderPage() {
 
         <MushafView pageNumber={pageNumber} />
 
-        {tafsirOpen && <TafsirPanel currentPage={pageNumber} />}
+        {tafsirOpen && (
+          <TafsirPanel currentPage={pageNumber} overlay={isCompact} />
+        )}
       </main>
     </>
   );

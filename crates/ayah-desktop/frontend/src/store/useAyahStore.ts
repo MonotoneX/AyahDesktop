@@ -103,6 +103,15 @@ const DEFAULT_SETTINGS: AppSettings = {
 };
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
+let saveSettingsTimer: ReturnType<typeof setTimeout> | null = null;
+
+function persistThemeToStorage(theme: string) {
+  try {
+    localStorage.setItem("ayah_theme", theme);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const useAyahStore = create<AyahStoreState>((set, get) => ({
   initialized: false,
@@ -146,6 +155,7 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
       font_scale: payload.settings?.font_scale || 1.05,
       mushaf_zoom: payload.settings?.mushaf_zoom || 1.0,
     };
+    persistThemeToStorage(mergedSettings.theme);
     set({
       initialized: true,
       startupError: payload.startup_error,
@@ -164,8 +174,14 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
 
   updateSettings: (patch) => {
     const next = { ...get().settings, ...patch };
+    if (patch.theme) {
+      persistThemeToStorage(patch.theme);
+    }
     set({ settings: next });
-    void tauriInvoke("save_settings", { settings: next }).catch(console.error);
+    if (saveSettingsTimer) clearTimeout(saveSettingsTimer);
+    saveSettingsTimer = setTimeout(() => {
+      void tauriInvoke("save_settings", { settings: next }).catch(console.error);
+    }, 250);
   },
 
   setBooks: (books) => set({ books }),

@@ -2,8 +2,16 @@
 
 @font-face {
   font-family: "Noto Naskh Arabic";
-  src: url("./assets/fonts/NotoNaskhArabic.ttf") format("truetype");
-  font-weight: 400 700;
+  src: url("./assets/fonts/NotoNaskhArabic-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Naskh Arabic";
+  src: url("./assets/fonts/NotoNaskhArabic-Bold.ttf") format("truetype");
+  font-weight: 500 900;
   font-style: normal;
   font-display: swap;
 }
@@ -29,7 +37,7 @@
 :root {
   --font-scale: 1.05;
   --mushaf-zoom: 1;
-  --font-ui: "Noto Naskh Arabic", Roboto, system-ui, -apple-system, sans-serif;
+  --font-ui: "Noto Naskh Arabic", sans-serif;
   --font-quran: "KFGQPC Hafs Smart", "Noto Naskh Arabic", serif;
   --font-numbers: "QuranNumbers", serif;
   --font-titles: "QuranTitles", serif;
