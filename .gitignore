@@ -5,6 +5,10 @@ decompiled/
 # APK binaries
 *.apk
 
+# Large extracted binary assets (regenerated via scripts/prepare_assets.sh)
+/assets/quran-images/
+/assets/databases/*.db
+
 # Rust build artifacts
 /target/
 **/*.rs.bk

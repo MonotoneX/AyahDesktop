@@ -1,0 +1,132 @@
+[
+    {
+        "id": "ar-tafsirs",
+        "title": "Arabic",
+        "unavailableText": "لم يفسرها المؤلف",
+        "books": [
+            {
+                "id": "ar-mokhtasar",
+                "date": "2025-03-21",
+                "title": "المختصر",
+                "subtitle": "دار المختصر للنشر والتوزيع",
+                "isConcise": true,
+                "src": "b"
+            },
+            {
+                "id": "ar-muyassar",
+                "date": "2024-10-26",
+                "title": "التفسير الميسر",
+                "subtitle": "مجمع الملك فهد لطباعة المصحف الشريف",
+                "isConcise": true,
+                "src": "b"
+            },
+            {
+                "id": "ar-saadi",
+                "date": "2025-02-25",
+                "title": "تفسير السعدي",
+                "subtitle": "تيسير الكريم الرحمن في تفسير كلام المنان\nلابن سعدي (المتوفى ١٣٧٦ هـ)",
+                "isConcise": false,
+                "footnotePattern": "\\([٠-٩]+?\\)",
+                "src": "b"
+            },
+            {
+                "id": "ar-ibn-kathir",
+                "date": "2024-04-21",
+                "title": "تفسير ابن كثير",
+                "subtitle": "تفسير القرآن العظيم\nلابن كثير الدمشقي (المتوفى ٧٧٤ هـ)",
+                "isConcise": false,
+                "footnotePattern": "\\[[٠-٩]+?\\]",
+                "src": "b"
+            },
+            {
+                "id": "ar-baghawi",
+                "date": "2025-04-17",
+                "title": "تفسير البغوي",
+                "subtitle": "معالم التنزيل\nللبغوي (المتوفى ٥١٦ هـ)",
+                "isConcise": false,
+                "src": "b"
+            },
+            {
+                "id": "ar-tabari",
+                "date": "2024-10-23",
+                "title": "تفسير الطبري",
+                "subtitle": "جامع البيان عن تأويل آي القرآن\nلابن جرير الطبري (المتوفى ٣١٠ هـ)",
+                "isConcise": false,
+                "src": "b"
+            }
+        ]
+    },
+    {
+        "id": "ar-grammar",
+        "title": "Arabic: Grammar",
+        "books": [
+            {
+                "id": "ar-tafsir-irab",
+                "date": "2025-04-21",
+                "title": "الإعراب",
+                "subtitle": "مركز تفسير للدراسات القرآنية",
+                "isConcise": false,
+                "src": "b"
+            },
+            {
+                "id": "ar-tafsir-sarf",
+                "date": "2024-03-23",
+                "title": "الصرف",
+                "subtitle": "مركز تفسير للدراسات القرآنية",
+                "isConcise": false,
+                "src": "b"
+            }
+        ]
+    },
+    {
+        "id": "en",
+        "title": "English",
+        "books": [
+            {
+                "id": "en-saheeh",
+                "date": "2024-11-08",
+                "title": "Saheeh International",
+                "subtitle": "English",
+                "isConcise": true,
+                "footnotePattern": "\\[[0-9]+?\\]",
+                "src": "q"
+            },
+            {
+                "id": "en-mokhtasar",
+                "date": "2024-11-06",
+                "title": "Al-Mukhtasar",
+                "subtitle": "English",
+                "isConcise": true,
+                "src": "m"
+            }
+        ]
+    },
+    {
+        "id": "fr",
+        "title": "French",
+        "books": [
+            {
+                "id": "fr-hamidullah",
+                "date": "2024-12-14",
+                "title": "Muhammad Hamidullah",
+                "subtitle": "Français",
+                "isConcise": true,
+                "src": "q"
+            }
+        ]
+    },
+    {
+        "id": "de",
+        "title": "German",
+        "books": [
+            {
+                "id": "de-bubenheim",
+                "date": "2025-02-26",
+                "title": "Frank Bubenheim und Nadeem Elyas",
+                "subtitle": "Deutsch",
+                "isConcise": true,
+                "src": "q"
+            }
+        ]
+    }
+]
