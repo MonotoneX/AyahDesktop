@@ -346,8 +346,16 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "tauri-build",
  "tokio",
+]
+
+[[package]]
+name = "ayah-desktop-app"
+version = "0.1.0"
+dependencies = [
+ "ayah-desktop",
+ "tauri",
+ "tauri-build",
 ]
 
 [[package]]

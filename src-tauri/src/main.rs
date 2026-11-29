@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    ayah_desktop_lib::run();
+    ayah_desktop_app_lib::run();
 }
