@@ -35,23 +35,23 @@ function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
   return (
     <article
       style={{ width: `min(${widthPx}px, 100%)` }}
-      className="flex shrink-0 flex-col rounded-2xl border border-[var(--page-frame)] bg-[var(--page-bg)] px-8 py-3 shadow-lg"
+      className="flex shrink-0 flex-col rounded-2xl border border-[var(--page-frame)] bg-[var(--page-bg)] px-6 py-2.5 shadow-lg"
     >
       {/* Header skeleton */}
-      <div className="mb-2 flex items-center justify-between border-b border-[var(--border)] px-1 pb-2">
+      <div className="mb-1.5 flex items-center justify-between border-b border-[var(--border)] px-1 pb-1.5">
         <div className="h-4 w-24 animate-pulse rounded bg-[var(--border)]/60" />
         <div className="h-4 w-28 animate-pulse rounded bg-[var(--border)]/60" />
       </div>
 
-      {/* 15-line Mushaf skeleton preserving exact 1440 / 3480 ratio */}
+      {/* 15-line Mushaf skeleton matching compact 1440 / 2400 page ratio */}
       <div
-        className="grid w-full grid-rows-15 gap-2 py-2"
-        style={{ aspectRatio: "1440 / 3480" }}
+        className="grid w-full grid-rows-15 gap-0.5 py-1"
+        style={{ aspectRatio: "1440 / 2400" }}
       >
         {Array.from({ length: 15 }, (_, idx) => (
           <div key={idx} className="flex items-center justify-center px-2">
             <div
-              className="h-[44%] animate-pulse rounded-md bg-[var(--border)]/45"
+              className="h-[58%] animate-pulse rounded-md bg-[var(--border)]/45"
               style={{ width: idx === 0 || idx === 14 ? "76%" : "96%" }}
             />
           </div>
@@ -59,8 +59,8 @@ function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
       </div>
 
       {/* Footer skeleton */}
-      <div className="mt-2 flex items-center justify-center border-t border-[var(--border)] pt-2">
-        <div className="h-8 w-20 animate-pulse rounded-full bg-[var(--border)]/50" />
+      <div className="mt-1.5 flex items-center justify-center border-t border-[var(--border)] pt-1.5">
+        <div className="h-7 w-20 animate-pulse rounded-full bg-[var(--border)]/50" />
       </div>
     </article>
   );
@@ -146,10 +146,10 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
           ? { width: `min(${targetWidthPx}px, 100%)` }
           : { width: `min(${Math.round(740 * mushafZoom)}px, 100%)` }
       }
-      className="flex shrink-0 flex-col rounded-2xl border border-[var(--page-frame)] bg-[var(--page-bg)] px-8 py-3.5 shadow-lg"
+      className="flex shrink-0 flex-col rounded-2xl border border-[var(--page-frame)] bg-[var(--page-bg)] px-6 py-2.5 shadow-lg"
     >
       {/* Top Page Header (RTL: Juz written title on RIGHT, Chapter name on LEFT) */}
-      <div className="mb-2.5 flex items-center justify-between border-b border-[var(--border)] px-1 pb-2 text-[0.86rem]">
+      <div className="mb-1.5 flex items-center justify-between border-b border-[var(--border)] px-1 pb-1.5 text-[0.86rem]">
         <span className="text-[var(--text-muted)]">{writtenJuz}</span>
         <span className="font-bold text-[var(--accent)]">{suraNames}</span>
       </div>
@@ -158,8 +158,8 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
         <div
           key={pageData.info.number}
           ref={gridRef}
-          className="page-fade-in relative grid w-full select-none grid-rows-15"
-          style={{ aspectRatio: "1440 / 3480" }}
+          className="page-fade-in relative grid w-full select-none grid-rows-15 py-1"
+          style={{ aspectRatio: "1440 / 2400" }}
           onMouseLeave={() => setHoveredVerseId(null)}
         >
           {Array.from({ length: 15 }, (_, lineIdx) => {
@@ -253,75 +253,78 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                       src={chapterHeaderImg}
                       alt=""
                       draggable={false}
-                      className="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain opacity-95"
+                      className="pointer-events-none absolute top-1/2 left-0 z-10 h-[125%] w-full -translate-y-1/2 object-contain opacity-95"
                     />
                   )}
 
-                {/* Native aspect-ratio Mushaf line PNG */}
-                <img
-                  src={`${baseUrl}/quran-images/${pageData.info.number}/${lineIdx + 1}.png`}
-                  alt=""
-                  draggable={false}
-                  decoding="async"
-                  className="mushaf-line-img pointer-events-none relative z-20 block h-full w-full object-contain"
-                />
+                {/* Native 1440x232 Mushaf line PNG centered in the compact 160px row (145% = 232/160) so transparent vertical margins overlap cleanly without stretching */}
+                <div className="pointer-events-none absolute top-1/2 left-0 z-20 h-[145%] w-full -translate-y-1/2">
+                  <img
+                    src={`${baseUrl}/quran-images/${pageData.info.number}/${lineIdx + 1}.png`}
+                    alt=""
+                    draggable={false}
+                    decoding="async"
+                    className="mushaf-line-img block h-full w-full object-contain"
+                  />
 
-                {/* Compact Verse Number Rosette Ornament (with breathing padding + Favorite Star!) */}
-                {lineMarkers.map((v) => {
-                  const markerSize = lineHeightPx * 0.43;
-                  const isFav = favoriteIds.has(v.verse_id);
-                  return (
-                    <span
-                      key={`mk-${v.verse_id}`}
-                      className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center px-[5px]"
-                      style={{
-                        left: `${(v.marker_x ?? 0.5) * 100}%`,
-                        top: `${(v.marker_y ?? 0.5) * 100}%`,
-                        height: `${markerSize}px`,
-                      }}
-                    >
+                  {/* Compact Verse Number Rosette Ornament aligned 1:1 with the 1440x232 line image */}
+                  {lineMarkers.map((v) => {
+                    const imgHeightPx = lineHeightPx * (232 / 160);
+                    const markerSize = imgHeightPx * 0.43;
+                    const isFav = favoriteIds.has(v.verse_id);
+                    return (
                       <span
-                        className="relative inline-flex items-center justify-center"
+                        key={`mk-${v.verse_id}`}
+                        className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center px-[5px]"
                         style={{
-                          width: `${markerSize}px`,
+                          left: `${(v.marker_x ?? 0.5) * 100}%`,
+                          top: `${(v.marker_y ?? 0.5) * 100}%`,
                           height: `${markerSize}px`,
                         }}
                       >
-                        <img
-                          src={verseMarkerImg}
-                          alt=""
-                          draggable={false}
-                          className="absolute inset-0 h-full w-full object-contain opacity-90"
-                        />
-                        {isFav ? (
-                          <svg
-                            viewBox="0 0 24 24"
-                            className="relative z-10"
-                            style={{
-                              width: `${markerSize * 0.44}px`,
-                              height: `${markerSize * 0.44}px`,
-                            }}
-                          >
-                            <path
-                              d="M12 2.4l2.85 5.77 6.37.93-4.61 4.49 1.09 6.35L12 16.94l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93L12 2.4z"
-                              fill="#d96b00"
-                              stroke="#f59e0b"
-                              strokeWidth="1.6"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        ) : (
-                          <span
-                            className="font-numbers relative z-10 whitespace-nowrap leading-none text-[var(--ink-color)]"
-                            style={{ fontSize: `${lineHeightPx * 0.27}px` }}
-                          >
-                            {v.marker_code_point}
-                          </span>
-                        )}
+                        <span
+                          className="relative inline-flex items-center justify-center"
+                          style={{
+                            width: `${markerSize}px`,
+                            height: `${markerSize}px`,
+                          }}
+                        >
+                          <img
+                            src={verseMarkerImg}
+                            alt=""
+                            draggable={false}
+                            className="absolute inset-0 h-full w-full object-contain opacity-90"
+                          />
+                          {isFav ? (
+                            <svg
+                              viewBox="0 0 24 24"
+                              className="relative z-10"
+                              style={{
+                                width: `${markerSize * 0.44}px`,
+                                height: `${markerSize * 0.44}px`,
+                              }}
+                            >
+                              <path
+                                d="M12 2.4l2.85 5.77 6.37.93-4.61 4.49 1.09 6.35L12 16.94l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93L12 2.4z"
+                                fill="#d96b00"
+                                stroke="#f59e0b"
+                                strokeWidth="1.6"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          ) : (
+                            <span
+                              className="font-numbers relative z-10 whitespace-nowrap leading-none text-[var(--ink-color)]"
+                              style={{ fontSize: `${imgHeightPx * 0.27}px` }}
+                            >
+                              {v.marker_code_point}
+                            </span>
+                          )}
+                        </span>
                       </span>
-                    </span>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
@@ -330,7 +333,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
         /* Uthmanic Text Reflow Mode */
         <div
           key={pageData.info.number}
-          className="page-fade-in flex flex-col gap-2.5 py-2"
+          className="page-fade-in flex flex-col gap-0 py-1"
         >
           {pageData.verses.map((v, i) => {
             const showHeader =
@@ -342,7 +345,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
             return (
               <React.Fragment key={v.verse_id}>
                 {showHeader && ch && (
-                  <div className="rounded-xl bg-[var(--accent-soft)] py-2 text-center text-[1.12rem] font-bold text-[var(--accent)]">
+                  <div className="my-1 rounded-xl bg-[var(--accent-soft)] py-1.5 text-center text-[1.1rem] font-bold text-[var(--accent)]">
                     سورة {ch.arabic_title}
                   </div>
                 )}
@@ -354,7 +357,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                   }}
                   style={{ fontSize: "calc(25px * var(--font-scale))" }}
                   className={cn(
-                    "font-quran w-full cursor-pointer rounded-xl border border-transparent px-4 py-2.5 text-right leading-[2.1] text-[var(--text)] transition-colors hover:bg-[var(--surface-alt)]",
+                    "font-quran w-full cursor-pointer rounded-lg border border-transparent px-3 py-0.5 text-right leading-[1.7] text-[var(--text)] transition-colors hover:bg-[var(--surface-alt)]",
                     isPlaying && "border-[var(--accent)] bg-[var(--hl-playing)]",
                     !isPlaying &&
                       isSelected &&
@@ -379,11 +382,11 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
       {/* Authentic Ornate Page Number Footer: RIGHT for odd pages, LEFT for even pages */}
       <div
         className={cn(
-          "mt-2.5 flex items-center border-t border-[var(--border)] px-1 pt-2",
+          "mt-1.5 flex items-center border-t border-[var(--border)] px-1 pt-1.5",
           isOddPage ? "justify-start" : "justify-end"
         )}
       >
-        <div className="relative inline-flex h-10 w-24 items-center justify-center">
+        <div className="relative inline-flex h-8 w-20 items-center justify-center">
           <img
             src={pageMarkerImg}
             alt=""

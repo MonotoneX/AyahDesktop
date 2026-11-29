@@ -90,7 +90,7 @@ Keep these user-specified requirements intact when modifying the UI:
    - Numerals: **Western Arabic numerals (`0-9`)** everywhere in UI (`toAr()` returns `String(n)`), while Mushaf verse rosettes use the authentic `QuranNumbers` glyph font (`marker_code_point`).
    - Authentic Android Ayah terminology: `تشغيل إلى…`, `إعدادات التلاوة`, `نطاق التلاوة`, `بداية النطاق`, `نهاية النطاق`, `التكرار`, `تكرار الآية`, `تكرار النطاق`, `نهاية الصفحة`, `نهاية السورة`, `تلاوة مستمرة`.
 2. **Mushaf Rendering (`MushafView.tsx`):**
-   - Preserve exact `1440 / 3480` 15-line Mushaf image aspect ratio (never stretch).
+   - Compact 15-line Mushaf grid (`1440 / 2400` page ratio) with each `1440 × 232` line PNG rendered at native unstretched proportions (`h-[145%]` centered in its row) so transparent top/bottom PNG margins overlap cleanly without stretching or wasted vertical spacing.
    - Ornaments: `verse_marker` rosette with breathing padding (replaced by an orange star when the verse is favorited), `chapter_header` banner **only on empty lines (`lineHls.length === 0`) whose chapter has verses on that page** (filters out spurious 1405H end-of-chapter metadata like page 207 line 14), and `page_marker` footer aligned **right on odd pages, left on even pages**.
    - Multi-row verse hover highlights all line segments of that verse together, restricted to mouse pointers (`pointerType === "mouse"`) so touch taps don't leave sticky hover states.
    - Show a 15-line skeleton (`MushafPageSkeleton`) while a page is loading, and preload adjacent pages in the background.
