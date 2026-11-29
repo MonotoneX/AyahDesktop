@@ -1,0 +1,83 @@
+//! Bundled fonts, books catalog, and runtime asset directory discovery.
+
+use std::path::{Path, PathBuf};
+
+/// Embedded Noto Sans Arabic UI font (supports full Arabic shaping & bold weights).
+pub const FONT_NOTO_SANS_ARABIC: &[u8] =
+    include_bytes!("../../../assets/fonts/NotoSansArabic.ttf");
+
+/// Embedded Ayah Uthmanic Hafs Quran font (`hafs_smart_08.ttf`).
+pub const FONT_HAFS_SMART: &[u8] = include_bytes!("../../../assets/fonts/hafs_smart_08.ttf");
+
+/// Embedded Ayah Mushaf verse-number ornament font (`quran_numbers.ttf`).
+pub const FONT_QURAN_NUMBERS: &[u8] = include_bytes!("../../../assets/fonts/quran_numbers.ttf");
+
+/// Embedded Ayah Mushaf Surah title calligraphy font (`quran_titles.ttf`).
+pub const FONT_QURAN_TITLES: &[u8] = include_bytes!("../../../assets/fonts/quran_titles.ttf");
+
+/// Embedded `books.json` Tafsir & Translation catalog.
+pub const BOOKS_CATALOG_JSON: &str = include_str!("../../../assets/books/books.json");
+
+/// Locates the `assets/` directory containing `databases/` and `quran-images/`.
+///
+/// Search order:
+/// 1. `AYAH_ASSETS_DIR` environment variable
+/// 2. `./assets` (current working directory)
+/// 3. `<exe_dir>/assets` (packaged desktop bundle)
+/// 4. `<exe_dir>/../Resources/assets` (macOS `.app` bundle)
+/// 5. Workspace root relative to `CARGO_MANIFEST_DIR` (development runs)
+pub fn locate_assets_dir() -> PathBuf {
+    if let Ok(env_dir) = std::env::var("AYAH_ASSETS_DIR") {
+        let p = PathBuf::from(env_dir);
+        if p.exists() {
+            return p;
+        }
+    }
+
+    let cwd_assets = PathBuf::from("assets");
+    if cwd_assets.join("databases").exists() {
+        return cwd_assets;
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let beside_exe = dir.join("assets");
+            if beside_exe.join("databases").exists() {
+                return beside_exe;
+            }
+            let mac_bundle = dir.join("../Resources/assets");
+            if mac_bundle.join("databases").exists() {
+                return mac_bundle;
+            }
+        }
+    }
+
+    // Fallback for `cargo run` / `cargo test` from inside a workspace member crate
+    let manifest_assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    if manifest_assets.join("databases").exists() {
+        return manifest_assets;
+    }
+
+    cwd_assets
+}
+
+/// Returns the platform-appropriate user data directory for AyahDesktop
+/// (stores user SQLite DB, downloaded Tafsir books, and cached MP3 audio).
+pub fn user_data_dir() -> PathBuf {
+    if let Some(proj) = directories::ProjectDirs::from("com", "ayah", "AyahDesktop") {
+        let dir = proj.data_dir().to_path_buf();
+        let _ = std::fs::create_dir_all(&dir);
+        return dir;
+    }
+    let fallback = PathBuf::from(".ayah-data");
+    let _ = std::fs::create_dir_all(&fallback);
+    fallback
+}
+
+/// Path to a specific Mushaf line PNG (`assets/quran-images/{page}/{line_1_based}.png`).
+pub fn mushaf_line_image_path(assets_dir: &Path, page_number: i32, line_1_based: i32) -> PathBuf {
+    assets_dir
+        .join("quran-images")
+        .join(page_number.to_string())
+        .join(format!("{line_1_based}.png"))
+}
