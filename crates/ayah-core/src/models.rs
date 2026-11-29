@@ -93,7 +93,7 @@ pub struct VerseHighlight {
 }
 
 /// Complete renderable data for a single Mushaf page.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MushafPageData {
     pub info: PageInfo,
     pub chapters: Vec<Chapter>,
@@ -361,8 +361,16 @@ impl MushafRenderMode {
     }
 }
 
+fn default_font_scale() -> f32 {
+    1.0
+}
+
+fn default_mushaf_zoom() -> f32 {
+    1.0
+}
+
 /// Persistent desktop user settings.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AppSettings {
     pub last_page: i32,
     pub theme: ThemeMode,
@@ -372,6 +380,10 @@ pub struct AppSettings {
     pub selected_reciter_id: String,
     pub continuous_playback: bool,
     pub section_highlighting: bool,
+    #[serde(default = "default_font_scale")]
+    pub font_scale: f32,
+    #[serde(default = "default_mushaf_zoom")]
+    pub mushaf_zoom: f32,
 }
 
 impl Default for AppSettings {
@@ -385,12 +397,14 @@ impl Default for AppSettings {
             selected_reciter_id: "husary".to_string(),
             continuous_playback: true,
             section_highlighting: false,
+            font_scale: 1.0,
+            mushaf_zoom: 1.0,
         }
     }
 }
 
 /// Search hit returned by `QuranRepository::search`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SearchResult {
     pub verse_id: i32,
     pub chapter_number: i32,
@@ -398,4 +412,12 @@ pub struct SearchResult {
     pub verse_number: i32,
     pub page_number: i32,
     pub text: String,
+}
+
+/// Streaming audio metadata returned to the desktop frontend for HTML5 `<audio>` streaming.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AudioStreamInfo {
+    pub stream_url: String,
+    pub track: Track,
+    pub timings: Vec<Timing>,
 }
