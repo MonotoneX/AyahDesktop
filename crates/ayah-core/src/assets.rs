@@ -39,15 +39,32 @@ pub fn locate_assets_dir() -> PathBuf {
         return cwd_assets;
     }
 
+    if let Ok(appdir) = std::env::var("APPDIR") {
+        let base = PathBuf::from(appdir);
+        for rel in [
+            "usr/lib/Ayah/assets",
+            "usr/lib/ayah-desktop-app/assets",
+            "usr/share/Ayah/assets",
+        ] {
+            let candidate = base.join(rel);
+            if candidate.join("databases").exists() {
+                return candidate;
+            }
+        }
+    }
+
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let beside_exe = dir.join("assets");
-            if beside_exe.join("databases").exists() {
-                return beside_exe;
-            }
-            let mac_bundle = dir.join("../Resources/assets");
-            if mac_bundle.join("databases").exists() {
-                return mac_bundle;
+            for rel in [
+                "assets",
+                "../lib/Ayah/assets",
+                "../lib/ayah-desktop-app/assets",
+                "../Resources/assets",
+            ] {
+                let candidate = dir.join(rel);
+                if candidate.join("databases").exists() {
+                    return candidate;
+                }
             }
         }
     }
