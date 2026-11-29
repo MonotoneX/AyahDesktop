@@ -17,6 +17,7 @@ use tauri::State;
 
 pub struct AppState {
     pub assets_dir: PathBuf,
+    pub audio_cache_dir: PathBuf,
     pub quran: Mutex<Option<QuranRepository>>,
     pub tafsir: Mutex<TafsirRepository>,
     pub audio: Mutex<Option<AudioRepository>>,
@@ -30,6 +31,8 @@ impl AppState {
         let assets_dir = locate_assets_dir();
         let data_dir = user_data_dir();
         let books_dir = data_dir.join("books");
+        let audio_cache_dir = data_dir.join("audio");
+        let _ = std::fs::create_dir_all(&audio_cache_dir);
         let user_db_path = data_dir.join("user.db");
 
         let user = UserRepository::open(&user_db_path)
@@ -51,6 +54,7 @@ impl AppState {
 
         Self {
             assets_dir,
+            audio_cache_dir,
             quran: Mutex::new(quran),
             tafsir: Mutex::new(tafsir),
             audio: Mutex::new(audio),
@@ -286,8 +290,69 @@ pub fn get_audio_stream(
         .get_timings(&track.track_id)
         .map_err(|e| e.to_string())?;
     let stream_url = CdnClient::audio_track_url(&reciter_id, chapter_number, track.version);
+    let local_file = state
+        .audio_cache_dir
+        .join(&reciter_id)
+        .join(format!("{chapter_number:03}_{}.mp3", track.version));
+    let is_downloaded = local_file.exists();
+    let local_path_url = if is_downloaded {
+        Some(format!(
+            "audio-cache/{reciter_id}/{chapter_number:03}_{}.mp3",
+            track.version
+        ))
+    } else {
+        None
+    };
     Ok(AudioStreamInfo {
         stream_url,
+        local_path_url,
+        is_downloaded,
+        track,
+        timings,
+    })
+}
+
+#[tauri::command]
+pub async fn download_chapter_audio(
+    reciter_id: String,
+    chapter_number: i32,
+    state: State<'_, AppState>,
+) -> Result<AudioStreamInfo, String> {
+    let (track, timings) = {
+        let audio_guard = state.audio.lock().map_err(|e| e.to_string())?;
+        let audio = audio_guard
+            .as_ref()
+            .ok_or_else(|| "قاعدة بيانات الصوتيات غير متوفرة".to_string())?;
+        let track = audio
+            .get_track(&reciter_id, chapter_number)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "لا يتوفر تسجيل لهذه السورة للقارئ المختار".to_string())?;
+        let timings = audio
+            .get_timings(&track.track_id)
+            .map_err(|e| e.to_string())?;
+        (track, timings)
+    };
+
+    state
+        .cdn
+        .ensure_audio_cached(
+            &reciter_id,
+            chapter_number,
+            track.version,
+            &state.audio_cache_dir,
+        )
+        .await
+        .map_err(|e| format!("فشل تحميل السورة: {e}"))?;
+
+    let stream_url = CdnClient::audio_track_url(&reciter_id, chapter_number, track.version);
+    let local_path_url = Some(format!(
+        "audio-cache/{reciter_id}/{chapter_number:03}_{}.mp3",
+        track.version
+    ));
+    Ok(AudioStreamInfo {
+        stream_url,
+        local_path_url,
+        is_downloaded: true,
         track,
         timings,
     })

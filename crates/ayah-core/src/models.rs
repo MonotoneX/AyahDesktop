@@ -414,10 +414,12 @@ pub struct SearchResult {
     pub text: String,
 }
 
-/// Streaming audio metadata returned to the desktop frontend for HTML5 `<audio>` streaming.
+/// Streaming/local audio metadata returned to the desktop frontend for HTML5 `<audio>`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AudioStreamInfo {
     pub stream_url: String,
+    pub local_path_url: Option<String>,
+    pub is_downloaded: bool,
     pub track: Track,
     pub timings: Vec<Timing>,
 }
