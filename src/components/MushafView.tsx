@@ -7,7 +7,8 @@ import pageMarkerLight from "@/assets/ornaments/page_marker_light.png";
 import pageMarkerDark from "@/assets/ornaments/page_marker_dark.png";
 import chapterHeaderLight from "@/assets/ornaments/chapter_header_light.png";
 import chapterHeaderDark from "@/assets/ornaments/chapter_header_dark.png";
-import { assetBaseUrl, type MushafPageData, tauriInvoke } from "@/lib/tauri";
+import { assetBaseUrl, type MushafPageData, type Verse, tauriInvoke } from "@/lib/tauri";
+import { useResolvedTheme } from "@/lib/theme";
 import { cn, toAr } from "@/lib/utils";
 import { pageAtomFamily } from "@/state/atoms";
 import { useAyahStore } from "@/store/useAyahStore";
@@ -83,10 +84,52 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
   const playingVerseId = useAyahStore((s) => s.playingVerseId);
   const bookmarks = useAyahStore((s) => s.bookmarks);
   const selectVerse = useAyahStore((s) => s.selectVerse);
+  const openVerseContextMenu = useAyahStore((s) => s.openVerseContextMenu);
+  const resolvedTheme = useResolvedTheme(theme);
 
   const gridRef = React.useRef<HTMLDivElement>(null);
+  const longPressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressOriginRef = React.useRef<{ x: number; y: number } | null>(null);
+  const suppressVerseClickUntilRef = React.useRef(0);
   const [lineHeightPx, setLineHeightPx] = React.useState(38);
   const [hoveredVerseId, setHoveredVerseId] = React.useState<number | null>(null);
+
+  const cancelLongPress = React.useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressOriginRef.current = null;
+  }, []);
+
+  React.useEffect(() => cancelLongPress, [cancelLongPress]);
+
+  const startLongPress = (v: Verse, e: React.TouchEvent) => {
+    if (e.touches.length !== 1) {
+      cancelLongPress();
+      return;
+    }
+    const t = e.touches[0];
+    const x = t.clientX;
+    const y = t.clientY;
+    cancelLongPress();
+    longPressOriginRef.current = { x, y };
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressOriginRef.current = null;
+      suppressVerseClickUntilRef.current = performance.now() + 350;
+      openVerseContextMenu(v, x, y);
+    }, 420);
+  };
+
+  const moveLongPress = (e: React.TouchEvent) => {
+    const origin = longPressOriginRef.current;
+    if (!origin || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (Math.hypot(t.clientX - origin.x, t.clientY - origin.y) > 10) {
+      cancelLongPress();
+    }
+  };
 
   const baseWidthPx = dualPage ? 480 : 580;
   const targetWidthPx = Math.round(baseWidthPx * mushafZoom);
@@ -114,7 +157,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
     return <MushafPageSkeleton widthPx={targetWidthPx} />;
   }
 
-  const isDark = theme === "dark" || theme === "darker_night";
+  const isDark = resolvedTheme === "dark" || resolvedTheme === "darker_night";
   const verseMarkerImg = isDark ? verseMarkerDark : verseMarkerLight;
   const pageMarkerImg = isDark ? pageMarkerDark : pageMarkerLight;
   const chapterHeaderImg = isDark ? chapterHeaderDark : chapterHeaderLight;
@@ -204,11 +247,31 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                       }}
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (performance.now() < suppressVerseClickUntilRef.current) {
+                          return;
+                        }
                         const v = pageData.verses.find(
                           (x) => x.verse_id === hl.verse_id
                         );
                         if (v) selectVerse(v);
                       }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const v = pageData.verses.find(
+                          (x) => x.verse_id === hl.verse_id
+                        );
+                        if (v) openVerseContextMenu(v, e.clientX, e.clientY);
+                      }}
+                      onTouchStart={(e) => {
+                        const v = pageData.verses.find(
+                          (x) => x.verse_id === hl.verse_id
+                        );
+                        if (v) startLongPress(v, e);
+                      }}
+                      onTouchMove={moveLongPress}
+                      onTouchEnd={cancelLongPress}
+                      onTouchCancel={cancelLongPress}
                       className={cn(
                         "absolute top-[4%] bottom-[4%] z-10 cursor-pointer rounded-md transition-colors",
                         isPlaying && "bg-[var(--hl-playing)]",
@@ -353,8 +416,20 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (performance.now() < suppressVerseClickUntilRef.current) {
+                      return;
+                    }
                     selectVerse(v);
                   }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openVerseContextMenu(v, e.clientX, e.clientY);
+                  }}
+                  onTouchStart={(e) => startLongPress(v, e)}
+                  onTouchMove={moveLongPress}
+                  onTouchEnd={cancelLongPress}
+                  onTouchCancel={cancelLongPress}
                   style={{ fontSize: "calc(25px * var(--font-scale))" }}
                   className={cn(
                     "font-quran w-full cursor-pointer rounded-lg border border-transparent px-3 py-0.5 text-right leading-[1.7] text-[var(--text)] transition-colors hover:bg-[var(--surface-alt)]",

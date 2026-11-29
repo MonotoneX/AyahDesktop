@@ -26,8 +26,10 @@ import { PlayUntilDialog } from "@/components/PlayUntilDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { TafsirPanel } from "@/components/TafsirPanel";
+import { VerseContextMenu } from "@/components/VerseContextMenu";
 import { Button } from "@/components/ui/button";
 import { type Verse } from "@/lib/tauri";
+import { useResolvedTheme } from "@/lib/theme";
 import { toAr } from "@/lib/utils";
 import { bootstrapAtom, pageAtomFamily } from "@/state/atoms";
 import { useAyahStore } from "@/store/useAyahStore";
@@ -66,9 +68,11 @@ function RootShell() {
     }
   }, [bootResult, initialized, hydrate, navigate]);
 
-  // Apply CSS theme, font scale, and Mushaf zoom
+  const resolvedTheme = useResolvedTheme(settings.theme);
+
+  // Apply CSS theme (including live "system" preference), font scale, and Mushaf zoom
   React.useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme || "light";
+    document.documentElement.dataset.theme = resolvedTheme;
     document.documentElement.style.setProperty(
       "--font-scale",
       String(settings.font_scale || 1.05)
@@ -77,7 +81,7 @@ function RootShell() {
       "--mushaf-zoom",
       String(settings.mushaf_zoom || 1.0)
     );
-  }, [settings.theme, settings.font_scale, settings.mushaf_zoom]);
+  }, [resolvedTheme, settings.font_scale, settings.mushaf_zoom]);
 
   if (AsyncResult.isWaiting(bootResult) && !initialized) {
     return (
@@ -115,6 +119,7 @@ function RootShell() {
       <SettingsDialog />
       <PlayUntilDialog />
       <PlaybackConfigDialog />
+      <VerseContextMenu />
     </div>
   );
 }
@@ -244,7 +249,12 @@ function ReaderPage() {
 
       if (e.key === "Escape") {
         const st = useAyahStore.getState();
-        if (!st.settingsOpen && !st.playbackConfigOpen && !st.playUntilVerse) {
+        if (
+          !st.settingsOpen &&
+          !st.playbackConfigOpen &&
+          !st.playUntilVerse &&
+          !st.verseContextMenu
+        ) {
           if (isCompact && (st.sidebarOpen || st.tafsirOpen)) {
             setSidebarOpen(false);
             setTafsirOpen(false);

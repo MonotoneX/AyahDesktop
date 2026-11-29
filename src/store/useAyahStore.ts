@@ -49,6 +49,12 @@ export interface AudioPlayRequest {
   nonce: number;
 }
 
+export interface VerseContextMenuState {
+  verse: Verse;
+  x: number;
+  y: number;
+}
+
 interface AyahStoreState {
   initialized: boolean;
   startupError: string | null;
@@ -73,6 +79,7 @@ interface AyahStoreState {
   playbackConfig: PlaybackConfig;
   activeTab: SidebarTab;
   selectedVerse: Verse | null;
+  verseContextMenu: VerseContextMenuState | null;
   toast: string | null;
 
   // Audio state
@@ -102,6 +109,8 @@ interface AyahStoreState {
   resetPlaybackConfig: () => void;
   setActiveTab: (tab: SidebarTab) => void;
   selectVerse: (verse: Verse | null) => void;
+  openVerseContextMenu: (verse: Verse, x: number, y: number) => void;
+  closeVerseContextMenu: () => void;
   showToast: (msg: string) => void;
 
   requestPlayChapter: (chapterNumber: number, targetVerseId?: number | null) => void;
@@ -197,6 +206,7 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   },
   activeTab: "suras",
   selectedVerse: null,
+  verseContextMenu: null,
   toast: null,
 
   playingChapter: null,
@@ -297,8 +307,16 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   selectVerse: (verse) =>
     set((s) => ({
       selectedVerse: verse,
-      tafsirOpen: verse ? true : s.tafsirOpen,
+      verseContextMenu: verse ? s.verseContextMenu : null,
     })),
+
+  openVerseContextMenu: (verse, x, y) =>
+    set({
+      selectedVerse: verse,
+      verseContextMenu: { verse, x, y },
+    }),
+
+  closeVerseContextMenu: () => set({ verseContextMenu: null }),
 
   showToast: (msg) => {
     if (toastTimer) clearTimeout(toastTimer);
