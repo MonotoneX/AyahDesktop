@@ -95,10 +95,10 @@ where
     fn update(
         &self,
         _state: &mut Self::State,
-        event: canvas::Event,
+        event: &canvas::Event,
         bounds: Rectangle,
         cursor: mouse::Cursor,
-    ) -> (canvas::event::Status, Option<Message>) {
+    ) -> Option<canvas::Action<Message>> {
         if let canvas::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) = event {
             if let Some(pos) = cursor.position_in(bounds) {
                 if bounds.width > 0.0 && bounds.height > 0.0 {
@@ -107,12 +107,12 @@ where
                     if let Some(verse_id) =
                         QuranRepository::hit_test_verse(&self.highlights, line, norm_x)
                     {
-                        return (canvas::event::Status::Captured, Some(Message::from(verse_id)));
+                        return Some(canvas::Action::publish(Message::from(verse_id)).and_capture());
                     }
                 }
             }
         }
-        (canvas::event::Status::Ignored, None)
+        None
     }
 
     fn draw(
@@ -200,7 +200,7 @@ where
         ar_text(format_juz_label(page.info.part_number))
             .size(13)
             .color(palette.text_muted),
-        Space::with_width(Length::Fill),
+        Space::new().width(Length::Fill),
         ar_text(sura_names)
             .size(14)
             .color(palette.accent),
@@ -220,7 +220,7 @@ where
                             .content_fit(iced::ContentFit::Fill),
                     );
                 } else {
-                    lines_col = lines_col.push(Space::with_height(Length::FillPortion(1)));
+                    lines_col = lines_col.push(Space::new().height(Length::FillPortion(1)));
                 }
             }
 

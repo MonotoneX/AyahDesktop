@@ -331,7 +331,12 @@ impl AyahApp {
     }
 
     pub fn subscription(&self) -> Subscription<Message> {
-        let keys = keyboard::on_key_press(|key, modifiers| Some(Message::KeyPressed(key, modifiers)));
+        let keys = keyboard::listen().filter_map(|event| match event {
+            keyboard::Event::KeyPressed { key, modifiers, .. } => {
+                Some(Message::KeyPressed(key, modifiers))
+            }
+            _ => None,
+        });
         if self.player.is_playing() || self.playing_chapter.is_some() {
             let tick = time::every(Duration::from_millis(250)).map(|_| Message::AudioTick);
             Subscription::batch([keys, tick])
@@ -1037,9 +1042,9 @@ impl AyahApp {
         container(
             row![
                 left_controls,
-                Space::with_width(Length::Fill),
+                Space::new().width(Length::Fill),
                 page_nav,
-                Space::with_width(Length::Fill),
+                Space::new().width(Length::Fill),
                 right_controls,
             ]
             .align_y(Vertical::Center)
@@ -1059,7 +1064,7 @@ impl AyahApp {
                         .padding([2, 8])
                         .style(pill_button(p, false))
                         .on_press(Message::DismissStatus),
-                    Space::with_width(Length::Fill),
+                    Space::new().width(Length::Fill),
                     ar_text(msg.as_str()).size(13).color(p.accent),
                 ]
                 .align_y(Vertical::Center)
@@ -1223,7 +1228,7 @@ impl AyahApp {
                     ar_text(format_page_label(ch.start_page))
                         .size(12)
                         .color(p.text_muted),
-                    Space::with_width(Length::Fill),
+                    Space::new().width(Length::Fill),
                     column![
                         ar_text(format!("سورة {}", ch.arabic_title))
                             .size(15)
@@ -1279,7 +1284,7 @@ impl AyahApp {
                         ar_text(format_page_label(part.start_page))
                             .size(12)
                             .color(p.text_muted),
-                        Space::with_width(Length::Fill),
+                        Space::new().width(Length::Fill),
                         ar_text(format!(
                             "{} — {}",
                             format_juz_label(part.number),
@@ -1306,7 +1311,7 @@ impl AyahApp {
                             ar_text(format_page_label(q.start_page))
                                 .size(11)
                                 .color(p.text_muted),
-                            Space::with_width(Length::Fill),
+                            Space::new().width(Length::Fill),
                             ar_text(format_quarter_label(q.hizb_number, q.hizb_fraction))
                                 .size(12)
                                 .color(p.text),
@@ -1492,7 +1497,7 @@ impl AyahApp {
                                     .padding([3, 8])
                                     .style(pill_button(p, false))
                                     .on_press(Message::DeleteNote(note.ayah_id)),
-                                Space::with_width(Length::Fill),
+                                Space::new().width(Length::Fill),
                                 ar_text(format_verse_ref(ch_name, v.verse_number))
                                     .size(12)
                                     .color(p.accent),
@@ -1548,7 +1553,7 @@ impl AyahApp {
                             .size(13)
                             .color(p.text)
                             .width(Length::Fill),
-                            progress_bar(0.0..=1.0, plan.progress_ratio()).height(8),
+                            progress_bar(0.0..=1.0, plan.progress_ratio()).girth(8),
                             ar_text(format!(
                                 "الورد الحالي: من {} إلى {}",
                                 format_page_label(start_p),
@@ -1701,7 +1706,7 @@ impl AyahApp {
                     .padding([4, 8])
                     .style(pill_button(p, false))
                     .on_press(Message::ToggleTafsir),
-                Space::with_width(Length::Fill),
+                Space::new().width(Length::Fill),
                 ar_text("التفسير والفوائد").size(16).color(p.accent),
             ]
             .align_y(Vertical::Center),
@@ -1887,7 +1892,7 @@ impl AyahApp {
                     .padding([6, 10])
                     .style(pill_button(p, self.settings.continuous_playback))
                     .on_press(Message::ToggleContinuousPlayback),
-                Space::with_width(Length::Fill),
+                Space::new().width(Length::Fill),
                 ar_center(now_playing).size(13).color(p.text_muted),
                 button(ar_center("⏹ إيقاف").size(13))
                     .padding([6, 12])
@@ -1897,7 +1902,7 @@ impl AyahApp {
                     .padding([6, 16])
                     .style(pill_button(p, self.player.is_playing()))
                     .on_press(Message::TogglePlayPause),
-                Space::with_width(Length::Fill),
+                Space::new().width(Length::Fill),
                 reciter_picker,
                 ar_text("القارئ:").size(13).color(p.text_muted),
             ]

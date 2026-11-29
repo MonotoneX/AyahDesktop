@@ -245,7 +245,7 @@ pub fn list_item_button(
 pub fn styled_input(p: AyahPalette) -> impl Fn(&iced::Theme, text_input::Status) -> text_input::Style {
     move |_theme, status| {
         let border_color = match status {
-            text_input::Status::Focused => p.accent,
+            text_input::Status::Focused { .. } => p.accent,
             _ => p.border,
         };
         text_input::Style {

@@ -11,7 +11,8 @@ use crate::app::AyahApp;
 use crate::theme::FONT_UI;
 
 fn main() -> iced::Result {
-    iced::application(AyahApp::title, AyahApp::update, AyahApp::view)
+    iced::application(AyahApp::new, AyahApp::update, AyahApp::view)
+        .title(AyahApp::title)
         .subscription(AyahApp::subscription)
         .theme(AyahApp::theme)
         .default_font(FONT_UI)
@@ -20,5 +21,5 @@ fn main() -> iced::Result {
         .font(FONT_QURAN_NUMBERS)
         .font(FONT_QURAN_TITLES)
         .window_size(Size::new(1360.0, 860.0))
-        .run_with(AyahApp::new)
+        .run()
 }
