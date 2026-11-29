@@ -1,0 +1,19 @@
+# Decompiled APK output
+/decompiled/
+decompiled/
+
+# APK binaries
+*.apk
+
+# Rust build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
