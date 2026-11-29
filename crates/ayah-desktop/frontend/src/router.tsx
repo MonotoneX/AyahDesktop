@@ -111,6 +111,7 @@ function ReaderPage() {
   const settings = useAyahStore((s) => s.settings);
   const setSidebarOpen = useAyahStore((s) => s.setSidebarOpen);
   const setTafsirOpen = useAyahStore((s) => s.setTafsirOpen);
+  const restorePreferredSidebars = useAyahStore((s) => s.restorePreferredSidebars);
   const setSettingsOpen = useAyahStore((s) => s.setSettingsOpen);
   const selectVerse = useAyahStore((s) => s.selectVerse);
   const updateSettings = useAyahStore((s) => s.updateSettings);
@@ -132,17 +133,21 @@ function ReaderPage() {
 
   React.useEffect(() => {
     if (isCompact && !prevCompactRef.current) {
-      setSidebarOpen(false);
-      setTafsirOpen(false);
+      // Entering narrow mode: temporarily hide without forgetting desktop preferences
+      setSidebarOpen(false, false);
+      setTafsirOpen(false, false);
+    } else if (!isCompact && prevCompactRef.current) {
+      // Returning to wide/maximized mode: restore remembered sidebar setup!
+      restorePreferredSidebars();
     }
     prevCompactRef.current = isCompact;
-  }, [isCompact, setSidebarOpen, setTafsirOpen]);
+  }, [isCompact, setSidebarOpen, setTafsirOpen, restorePreferredSidebars]);
 
-  // On initial mount in a narrow window, start with sidebars hidden
+  // On initial mount in a narrow window, start with sidebars hidden (preserving saved preferences)
   React.useEffect(() => {
     if (window.innerWidth < compactThreshold) {
-      setSidebarOpen(false);
-      setTafsirOpen(false);
+      setSidebarOpen(false, false);
+      setTafsirOpen(false, false);
     }
   }, []);
 
@@ -173,14 +178,14 @@ function ReaderPage() {
 
   const handleToggleSidebar = () => {
     const next = !sidebarOpen;
-    setSidebarOpen(next);
-    if (isCompact && next) setTafsirOpen(false);
+    setSidebarOpen(next, !isCompact);
+    if (isCompact && next) setTafsirOpen(false, false);
   };
 
   const handleToggleTafsir = () => {
     const next = !tafsirOpen;
-    setTafsirOpen(next);
-    if (isCompact && next) setSidebarOpen(false);
+    setTafsirOpen(next, !isCompact);
+    if (isCompact && next) setSidebarOpen(false, false);
   };
 
   // Global keyboard shortcuts
@@ -349,17 +354,19 @@ function ReaderPage() {
         </div>
       </header>
 
-      {/* Main 3-Pane RTL Workspace (Overlays automatically in compact mode) */}
+      {/* Main 3-Pane RTL Workspace (Animated transitions + compact overlays) */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
-        {isCompact && (sidebarOpen || tafsirOpen) && (
-          <div
-            onClick={() => {
-              setSidebarOpen(false);
-              setTafsirOpen(false);
-            }}
-            className="absolute inset-0 z-30 bg-black/45 backdrop-blur-[1px]"
-          />
-        )}
+        <div
+          onClick={() => {
+            setSidebarOpen(false, false);
+            setTafsirOpen(false, false);
+          }}
+          className={
+            isCompact && (sidebarOpen || tafsirOpen)
+              ? "absolute inset-0 z-30 bg-black/45 backdrop-blur-[1px] opacity-100 transition-opacity duration-200"
+              : "pointer-events-none absolute inset-0 z-30 bg-black/45 opacity-0 transition-opacity duration-200"
+          }
+        />
 
         <Sidebar
           hidden={!sidebarOpen}
@@ -380,9 +387,12 @@ function ReaderPage() {
 
         <MushafView pageNumber={pageNumber} />
 
-        {tafsirOpen && (
-          <TafsirPanel currentPage={pageNumber} overlay={isCompact} />
-        )}
+        <TafsirPanel
+          currentPage={pageNumber}
+          open={tafsirOpen}
+          overlay={isCompact}
+          onClose={() => setTafsirOpen(false, !isCompact)}
+        />
       </main>
     </>
   );

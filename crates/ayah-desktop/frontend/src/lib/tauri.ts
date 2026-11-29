@@ -94,10 +94,17 @@ export interface BookStatus {
   available: boolean;
 }
 
+export interface Emphasis {
+  style: string;
+  location: number;
+  length: number;
+}
+
 export interface BookEntry {
   id: number;
   kind: string;
   text: string;
+  emphases?: Emphasis[];
   chapter_number: number;
   page_number: number;
   verse_number: number | null;

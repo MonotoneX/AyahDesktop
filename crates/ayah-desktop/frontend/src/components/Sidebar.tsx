@@ -128,12 +128,22 @@ export function Sidebar({
 
   return (
     <aside
+      aria-hidden={hidden}
       className={cn(
-        "flex h-full w-[335px] max-w-[88vw] shrink-0 flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface)]",
-        overlay && "absolute top-0 right-0 bottom-0 z-40 shadow-2xl",
-        hidden && "hidden"
+        "flex h-full shrink-0 flex-col overflow-hidden bg-[var(--surface)] transition-all duration-200 ease-out",
+        overlay
+          ? cn(
+              "absolute top-0 right-0 bottom-0 z-40 w-[335px] max-w-[88vw] border-l border-[var(--border)] shadow-2xl",
+              hidden
+                ? "translate-x-full opacity-0 pointer-events-none"
+                : "translate-x-0 opacity-100"
+            )
+          : hidden
+            ? "w-0 opacity-0 border-l-0 pointer-events-none"
+            : "w-[335px] opacity-100 border-l border-[var(--border)]"
       )}
     >
+      <div className="flex h-full w-[335px] max-w-[88vw] flex-col overflow-hidden">
       {/* Always-Ready Universal Search */}
       <div className="p-3 pb-2">
         <div className="relative">
@@ -513,6 +523,7 @@ export function Sidebar({
 
       {/* Audio Player Dock pinned to lower section of the Right Column */}
       {footer}
+      </div>
     </aside>
   );
 }

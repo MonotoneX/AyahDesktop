@@ -132,8 +132,9 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
 
       {renderMode === "mushaf_images" ? (
         <div
+          key={pageData.info.number}
           ref={gridRef}
-          className="relative grid w-full select-none grid-rows-15"
+          className="page-fade-in relative grid w-full select-none grid-rows-15"
           style={{ aspectRatio: "1440 / 3480" }}
           onMouseLeave={() => setHoveredVerseId(null)}
         >
@@ -211,15 +212,22 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                   );
                 })}
 
-                {/* Authentic Surah Header Ornate Banner Frame (behind the line PNG calligraphy) */}
-                {lineHeaders.length > 0 && (
-                  <img
-                    src={chapterHeaderImg}
-                    alt=""
-                    draggable={false}
-                    className="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain opacity-95"
-                  />
-                )}
+                {/* Authentic Surah Header Ornate Banner Frame:
+                    Only render on genuine empty header lines whose Surah actually starts on this page
+                    (filters out 1405H line-14 fallback headers that overlap the last verse of the previous Surah). */}
+                {lineHls.length === 0 &&
+                  lineHeaders.some((h) =>
+                    pageData.verses.some(
+                      (v) => v.chapter_number === h.chapter_number
+                    )
+                  ) && (
+                    <img
+                      src={chapterHeaderImg}
+                      alt=""
+                      draggable={false}
+                      className="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain opacity-95"
+                    />
+                  )}
 
                 {/* Native aspect-ratio Mushaf line PNG */}
                 <img

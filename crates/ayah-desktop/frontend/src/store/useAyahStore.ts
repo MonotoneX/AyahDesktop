@@ -47,6 +47,8 @@ interface AyahStoreState {
 
   sidebarOpen: boolean;
   tafsirOpen: boolean;
+  preferredSidebarOpen: boolean;
+  preferredTafsirOpen: boolean;
   settingsOpen: boolean;
   activeTab: SidebarTab;
   selectedVerse: Verse | null;
@@ -69,8 +71,9 @@ interface AyahStoreState {
   setNotes: (notes: NoteWithVerse[]) => void;
   setKhatmah: (khatmah: KhatmahPlan | null) => void;
 
-  setSidebarOpen: (open: boolean) => void;
-  setTafsirOpen: (open: boolean) => void;
+  setSidebarOpen: (open: boolean, remember?: boolean) => void;
+  setTafsirOpen: (open: boolean, remember?: boolean) => void;
+  restorePreferredSidebars: () => void;
   setSettingsOpen: (open: boolean) => void;
   setActiveTab: (tab: SidebarTab) => void;
   selectVerse: (verse: Verse | null) => void;
@@ -113,6 +116,28 @@ function persistThemeToStorage(theme: string) {
   }
 }
 
+function readBoolPref(key: string, fallback: boolean): boolean {
+  try {
+    const v = localStorage.getItem(key);
+    if (v === "true") return true;
+    if (v === "false") return false;
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
+
+function writeBoolPref(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, value ? "true" : "false");
+  } catch {
+    // ignore
+  }
+}
+
+const initSidebarPref = readBoolPref("ayah_pref_sidebar", true);
+const initTafsirPref = readBoolPref("ayah_pref_tafsir", true);
+
 export const useAyahStore = create<AyahStoreState>((set, get) => ({
   initialized: false,
   startupError: null,
@@ -127,8 +152,10 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   notes: [],
   khatmah: null,
 
-  sidebarOpen: true,
-  tafsirOpen: true,
+  sidebarOpen: initSidebarPref,
+  tafsirOpen: initTafsirPref,
+  preferredSidebarOpen: initSidebarPref,
+  preferredTafsirOpen: initTafsirPref,
   settingsOpen: false,
   activeTab: "suras",
   selectedVerse: null,
@@ -190,8 +217,27 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   setNotes: (notes) => set({ notes }),
   setKhatmah: (khatmah) => set({ khatmah }),
 
-  setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-  setTafsirOpen: (tafsirOpen) => set({ tafsirOpen }),
+  setSidebarOpen: (sidebarOpen, remember = false) =>
+    set((s) => {
+      if (remember) writeBoolPref("ayah_pref_sidebar", sidebarOpen);
+      return {
+        sidebarOpen,
+        preferredSidebarOpen: remember ? sidebarOpen : s.preferredSidebarOpen,
+      };
+    }),
+  setTafsirOpen: (tafsirOpen, remember = false) =>
+    set((s) => {
+      if (remember) writeBoolPref("ayah_pref_tafsir", tafsirOpen);
+      return {
+        tafsirOpen,
+        preferredTafsirOpen: remember ? tafsirOpen : s.preferredTafsirOpen,
+      };
+    }),
+  restorePreferredSidebars: () =>
+    set((s) => ({
+      sidebarOpen: s.preferredSidebarOpen,
+      tafsirOpen: s.preferredTafsirOpen,
+    })),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setActiveTab: (activeTab) => set({ activeTab }),
 
