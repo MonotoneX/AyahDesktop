@@ -66,7 +66,7 @@ AyahDesktop/
 
 ## 2. Git & Asset Hygiene Rules
 
-- **Current active branch:** `feat/tauri` (feature branch that will be merged into `master`).
+- **Default branch:** `master`.
 - **Commit incrementally** in logical chunks — avoid giant monolithic commits.
 - **Never commit** gitignored / generated / proprietary binaries:
   - `./decompiled/` (decompiled `ayah-7-8-2.apk`, kept locally as reference only)
@@ -147,15 +147,17 @@ cargo test --workspace
 ```
 
 ### Build Self-Contained Linux AppImage
-> **Important on Ubuntu 24.04+ / 26.04+:** Pass `NO_STRIP=true` so `linuxdeploy`'s bundled `strip` does not fail on `.relr.dyn` sections.
+> **Important on Ubuntu 24.04+ / 26.04+:** `NO_STRIP=true` is set in `build:linux` so `linuxdeploy`'s bundled `strip` does not fail on `.relr.dyn` sections.
 ```bash
-NO_STRIP=true npx tauri build --bundles appimage
+npm run build:linux
+# Equivalent: NO_STRIP=true npx tauri build --bundles appimage
 # Output: target/release/bundle/appimage/Ayah_0.1.0_amd64.AppImage
 ```
 
 ### Cross-Compile Windows Installer (NSIS `.exe`) from Linux
 Requires `nsis`, `lld`, `llvm`, `clang` (`sudo apt-get install -y nsis lld llvm clang`), `rustup target add x86_64-pc-windows-msvc`, and `cargo install --locked cargo-xwin`:
 ```bash
-npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
+npm run build:windows
+# Equivalent: npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
 # Output: target/x86_64-pc-windows-msvc/release/bundle/nsis/Ayah_0.1.0_x64-setup.exe
 ```

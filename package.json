@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:linux": "NO_STRIP=true tauri build --bundles appimage",
+    "build:windows": "tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis",
     "preview": "vite preview",
     "tauri": "tauri"
   },
