@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { AudioPlayerBar } from "@/components/AudioPlayerBar";
 import { MushafView } from "@/components/MushafView";
+import { PlaybackConfigDialog } from "@/components/PlaybackConfigDialog";
+import { PlayUntilDialog } from "@/components/PlayUntilDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { TafsirPanel } from "@/components/TafsirPanel";
@@ -111,6 +113,8 @@ function RootShell() {
       )}
       <Outlet />
       <SettingsDialog />
+      <PlayUntilDialog />
+      <PlaybackConfigDialog />
     </div>
   );
 }
@@ -239,8 +243,9 @@ function ReaderPage() {
       }
 
       if (e.key === "Escape") {
-        if (!useAyahStore.getState().settingsOpen) {
-          if (isCompact && (useAyahStore.getState().sidebarOpen || useAyahStore.getState().tafsirOpen)) {
+        const st = useAyahStore.getState();
+        if (!st.settingsOpen && !st.playbackConfigOpen && !st.playUntilVerse) {
+          if (isCompact && (st.sidebarOpen || st.tafsirOpen)) {
             setSidebarOpen(false);
             setTafsirOpen(false);
           } else {

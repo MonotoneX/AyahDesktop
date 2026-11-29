@@ -25,6 +25,24 @@ export type SidebarTab =
   | "notes"
   | "khatmah";
 
+export interface VerseRef {
+  verse_id: number;
+  chapter_number: number;
+  verse_number: number;
+  page_number: number;
+}
+
+export interface PlaybackConfig {
+  /** Start of recitation range (`بداية النطاق`). */
+  startVerse: VerseRef | null;
+  /** End of recitation range (`نهاية النطاق`). `null` means continuous (`تلاوة مستمرة`). */
+  endVerse: VerseRef | null;
+  /** Per-verse repeat count (`تكرار الآية`): 1 = once, 2..N = N times, 0 = infinite (∞). */
+  verseRepeat: number;
+  /** Per-range repeat count (`تكرار النطاق`): 1 = once, 2..N = N times, 0 = infinite (∞). */
+  rangeRepeat: number;
+}
+
 export interface AudioPlayRequest {
   chapterNumber: number;
   targetVerseId: number | null;
@@ -50,6 +68,9 @@ interface AyahStoreState {
   preferredSidebarOpen: boolean;
   preferredTafsirOpen: boolean;
   settingsOpen: boolean;
+  playbackConfigOpen: boolean;
+  playUntilVerse: Verse | null;
+  playbackConfig: PlaybackConfig;
   activeTab: SidebarTab;
   selectedVerse: Verse | null;
   toast: string | null;
@@ -75,11 +96,20 @@ interface AyahStoreState {
   setTafsirOpen: (open: boolean, remember?: boolean) => void;
   restorePreferredSidebars: () => void;
   setSettingsOpen: (open: boolean) => void;
+  setPlaybackConfigOpen: (open: boolean) => void;
+  setPlayUntilVerse: (verse: Verse | null) => void;
+  setPlaybackConfig: (patch: Partial<PlaybackConfig>) => void;
+  resetPlaybackConfig: () => void;
   setActiveTab: (tab: SidebarTab) => void;
   selectVerse: (verse: Verse | null) => void;
   showToast: (msg: string) => void;
 
   requestPlayChapter: (chapterNumber: number, targetVerseId?: number | null) => void;
+  requestPlayRange: (
+    startVerse: VerseRef,
+    endVerse: VerseRef | null,
+    repeatPatch?: Partial<Pick<PlaybackConfig, "verseRepeat" | "rangeRepeat">>
+  ) => void;
   setAudioState: (patch: {
     playingChapter?: number | null;
     playingVerseId?: number | null;
@@ -157,6 +187,14 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   preferredSidebarOpen: initSidebarPref,
   preferredTafsirOpen: initTafsirPref,
   settingsOpen: false,
+  playbackConfigOpen: false,
+  playUntilVerse: null,
+  playbackConfig: {
+    startVerse: null,
+    endVerse: null,
+    verseRepeat: 1,
+    rangeRepeat: 1,
+  },
   activeTab: "suras",
   selectedVerse: null,
   toast: null,
@@ -239,6 +277,21 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
       tafsirOpen: s.preferredTafsirOpen,
     })),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setPlaybackConfigOpen: (playbackConfigOpen) => set({ playbackConfigOpen }),
+  setPlayUntilVerse: (playUntilVerse) => set({ playUntilVerse }),
+  setPlaybackConfig: (patch) =>
+    set((s) => ({
+      playbackConfig: { ...s.playbackConfig, ...patch },
+    })),
+  resetPlaybackConfig: () =>
+    set({
+      playbackConfig: {
+        startVerse: null,
+        endVerse: null,
+        verseRepeat: 1,
+        rangeRepeat: 1,
+      },
+    }),
   setActiveTab: (activeTab) => set({ activeTab }),
 
   selectVerse: (verse) =>
@@ -261,6 +314,21 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
         nonce: Date.now() + Math.random(),
       },
     }),
+
+  requestPlayRange: (startVerse, endVerse, repeatPatch) =>
+    set((s) => ({
+      playbackConfig: {
+        ...s.playbackConfig,
+        ...repeatPatch,
+        startVerse,
+        endVerse,
+      },
+      playRequest: {
+        chapterNumber: startVerse.chapter_number,
+        targetVerseId: startVerse.verse_id,
+        nonce: Date.now() + Math.random(),
+      },
+    })),
 
   setAudioState: (patch) => set((s) => ({ ...s, ...patch })),
 

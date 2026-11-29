@@ -10,6 +10,7 @@ import {
   Copy,
   Download,
   Library,
+  ListEnd,
   Play,
   Star,
   X,
@@ -150,7 +151,8 @@ export function TafsirPanel({
   const setFavorites = useAyahStore((s) => s.setFavorites);
   const setBookmarks = useAyahStore((s) => s.setBookmarks);
   const setNotes = useAyahStore((s) => s.setNotes);
-  const requestPlayChapter = useAyahStore((s) => s.requestPlayChapter);
+  const requestPlayRange = useAyahStore((s) => s.requestPlayRange);
+  const setPlayUntilVerse = useAyahStore((s) => s.setPlayUntilVerse);
   const showToast = useAyahStore((s) => s.showToast);
 
   const [booksManagerOpen, setBooksManagerOpen] = React.useState(false);
@@ -476,14 +478,27 @@ export function TafsirPanel({
                   variant="accent"
                   size="sm"
                   onClick={() =>
-                    requestPlayChapter(
-                      selectedVerse.chapter_number,
-                      selectedVerse.verse_id
+                    requestPlayRange(
+                      {
+                        verse_id: selectedVerse.verse_id,
+                        chapter_number: selectedVerse.chapter_number,
+                        verse_number: selectedVerse.verse_number,
+                        page_number: selectedVerse.page_number,
+                      },
+                      null
                     )
                   }
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
                   استماع
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => setPlayUntilVerse(selectedVerse)}
+                  title="تشغيل من هذه الآية إلى نهاية صفحة أو سورة أو آية محددة"
+                >
+                  <ListEnd className="h-3.5 w-3.5" />
+                  تشغيل إلى…
                 </Button>
                 <Button
                   variant={isFav ? "accent" : "default"}
