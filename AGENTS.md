@@ -161,3 +161,7 @@ npm run build:windows
 # Equivalent: npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
 # Output: target/x86_64-pc-windows-msvc/release/bundle/nsis/Ayah_0.1.0_x64-setup.exe
 ```
+
+### Automated Signed Releases & In-App Updates
+- Publishing a GitHub Release triggers `.github/workflows/release.yml`, which downloads the coupled Quran assets from the `assets-v1` prerelease, builds signed artifacts for Linux (`x86_64`), Windows (`x86_64` NSIS), and macOS (`aarch64` & `x86_64`), and uploads them alongside `latest.json`.
+- Signing uses minisign (`npx tauri signer generate`) with `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` stored as GitHub Actions secrets, and the matching public key embedded in `src-tauri/tauri.conf.json`. Never commit `*.key` files.
