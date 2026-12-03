@@ -20,6 +20,9 @@ node_modules/
 /dist/
 *.tsbuildinfo
 
+# Signing keys
+*.key
+
 # OS / Editor
 .DS_Store
 Thumbs.db

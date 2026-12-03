@@ -12,5 +12,10 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 ayah-desktop = { path = "../crates/ayah-desktop" }
+serde_json = "1.0"
 tauri = { version = "2", features = [] }
 tauri-plugin-mcp-bridge = "0.13"
+tauri-plugin-process = "2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"

@@ -214,6 +214,7 @@ pub fn run(context: tauri::Context) {
 
     let mut builder = tauri::Builder::default()
         .manage(app_state)
+        .plugin(tauri_plugin_process::init())
         .register_uri_scheme_protocol("ayah", move |_ctx, request| {
             serve_ayah_asset(&assets_dir, &request)
         })
@@ -238,6 +239,11 @@ pub fn run(context: tauri::Context) {
             commands::export_backup,
             commands::import_backup,
         ]);
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
 
     #[cfg(debug_assertions)]
     {
