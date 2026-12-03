@@ -30,6 +30,7 @@ import { VerseContextMenu } from "@/components/VerseContextMenu";
 import { Button } from "@/components/ui/button";
 import { type Verse } from "@/lib/tauri";
 import { useResolvedTheme } from "@/lib/theme";
+import { useUpdaterStore } from "@/lib/updater";
 import { toAr } from "@/lib/utils";
 import { bootstrapAtom, pageAtomFamily } from "@/state/atoms";
 import { useAyahStore } from "@/store/useAyahStore";
@@ -41,8 +42,31 @@ function RootShell() {
   const settings = useAyahStore((s) => s.settings);
   const toast = useAyahStore((s) => s.toast);
   const hydrate = useAyahStore((s) => s.hydrate);
+  const showToast = useAyahStore((s) => s.showToast);
+  const loadCurrentVersion = useUpdaterStore((s) => s.loadCurrentVersion);
+  const checkForUpdates = useUpdaterStore((s) => s.checkForUpdates);
   const navigate = useNavigate();
   const [renderedToast, setRenderedToast] = React.useState<string | null>(null);
+
+  // Silent background update check shortly after hydration (production builds only)
+  React.useEffect(() => {
+    if (!initialized) return;
+    void loadCurrentVersion();
+    if (import.meta.env.DEV) return;
+    const timer = setTimeout(() => {
+      void checkForUpdates({ silent: true }).then((found) => {
+        if (found) {
+          const ver = useUpdaterStore.getState().availableUpdate?.version;
+          showToast(
+            ver
+              ? `يتوفر تحديث جديد (${ver}) في الإعدادات`
+              : "يتوفر تحديث جديد في الإعدادات"
+          );
+        }
+      });
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [initialized, loadCurrentVersion, checkForUpdates, showToast]);
 
   React.useEffect(() => {
     if (toast) {
@@ -139,6 +163,8 @@ function ReaderPage() {
   const setTafsirOpen = useAyahStore((s) => s.setTafsirOpen);
   const restorePreferredSidebars = useAyahStore((s) => s.restorePreferredSidebars);
   const setSettingsOpen = useAyahStore((s) => s.setSettingsOpen);
+  const updateStatus = useUpdaterStore((s) => s.status);
+  const hasUpdateBadge = updateStatus === "available" || updateStatus === "ready";
   const selectVerse = useAyahStore((s) => s.selectVerse);
   const updateSettings = useAyahStore((s) => s.updateSettings);
 
@@ -384,10 +410,17 @@ function ReaderPage() {
           <Button
             size="sm"
             onClick={() => setSettingsOpen(true)}
-            title="الإعدادات"
+            title={hasUpdateBadge ? "الإعدادات (يتوفر تحديث جديد)" : "الإعدادات"}
+            className="relative"
           >
             <Settings className="h-4 w-4" />
             <span className="hidden md:inline">الإعدادات</span>
+            {hasUpdateBadge && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[var(--accent)] ring-2 ring-[var(--surface)]"
+              />
+            )}
           </Button>
         </div>
       </header>

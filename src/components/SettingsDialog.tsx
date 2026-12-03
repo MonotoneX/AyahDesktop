@@ -1,9 +1,11 @@
+import * as React from "react";
 import {
   type ImportBackupResult,
   type MushafRenderMode,
   type ThemeMode,
   tauriInvoke,
 } from "@/lib/tauri";
+import { formatMegabytes, useUpdaterStore } from "@/lib/updater";
 import { cn, toAr } from "@/lib/utils";
 import { useAyahStore } from "@/store/useAyahStore";
 import { Button } from "./ui/button";
@@ -19,6 +21,26 @@ export function SettingsDialog() {
   const setFavorites = useAyahStore((s) => s.setFavorites);
   const setNotes = useAyahStore((s) => s.setNotes);
   const showToast = useAyahStore((s) => s.showToast);
+
+  const updateStatus = useUpdaterStore((s) => s.status);
+  const currentVersion = useUpdaterStore((s) => s.currentVersion);
+  const availableUpdate = useUpdaterStore((s) => s.availableUpdate);
+  const downloadedBytes = useUpdaterStore((s) => s.downloadedBytes);
+  const totalBytes = useUpdaterStore((s) => s.totalBytes);
+  const progressPercent = useUpdaterStore((s) => s.progressPercent);
+  const updateError = useUpdaterStore((s) => s.error);
+  const loadCurrentVersion = useUpdaterStore((s) => s.loadCurrentVersion);
+  const checkForUpdates = useUpdaterStore((s) => s.checkForUpdates);
+  const downloadAndInstallUpdate = useUpdaterStore(
+    (s) => s.downloadAndInstallUpdate
+  );
+  const restartToApplyUpdate = useUpdaterStore((s) => s.restartToApplyUpdate);
+
+  React.useEffect(() => {
+    if (open) {
+      void loadCurrentVersion();
+    }
+  }, [open, loadCurrentVersion]);
 
   const setFontScale = (val: number) => {
     const clamped = Math.max(0.85, Math.min(1.6, Math.round(val * 20) / 20));
@@ -231,6 +253,110 @@ export function SettingsDialog() {
               استيراد
             </Button>
           </div>
+        </div>
+
+        {/* Updates */}
+        <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[0.94rem] font-bold">التحديثات</div>
+              <div className="text-[0.8rem] text-[var(--text-muted)]">
+                الإصدار الحالي:{" "}
+                <span className="font-bold text-[var(--text)]" dir="ltr">
+                  {currentVersion ?? "0.1.0"}
+                </span>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {updateStatus === "ready" ? (
+                <Button
+                  size="sm"
+                  variant="accent"
+                  onClick={() => void restartToApplyUpdate()}
+                >
+                  إعادة التشغيل الآن
+                </Button>
+              ) : updateStatus === "available" ? (
+                <Button
+                  size="sm"
+                  variant="accent"
+                  onClick={() => void downloadAndInstallUpdate()}
+                >
+                  تحديث الآن
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={
+                    updateStatus === "checking" ||
+                    updateStatus === "downloading"
+                  }
+                  onClick={() => void checkForUpdates({ silent: false })}
+                >
+                  {updateStatus === "checking"
+                    ? "جاري التحقق…"
+                    : "التحقق من التحديثات"}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {updateStatus === "up-to-date" && (
+            <div className="rounded-xl bg-[var(--surface-alt)] px-3 py-2 text-[0.8rem] text-[var(--accent)]">
+              أنت تستخدم أحدث إصدار
+            </div>
+          )}
+
+          {updateStatus === "error" && updateError && (
+            <div className="rounded-xl border border-[#d64545]/30 bg-[#d64545]/10 px-3 py-2 text-[0.8rem] text-[#d64545]">
+              {updateError}
+            </div>
+          )}
+
+          {availableUpdate &&
+            (updateStatus === "available" ||
+              updateStatus === "downloading" ||
+              updateStatus === "ready") && (
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+                <div className="flex items-center justify-between gap-2 text-[0.84rem] font-bold text-[var(--accent)]">
+                  <span>
+                    يتوفر إصدار جديد:{" "}
+                    <span dir="ltr">{availableUpdate.version}</span>
+                  </span>
+                  {updateStatus === "ready" && (
+                    <span className="text-[0.76rem] text-[var(--text-muted)]">
+                      تم التثبيت بنجاح
+                    </span>
+                  )}
+                </div>
+
+                {availableUpdate.body && (
+                  <div className="mt-1.5 max-h-28 overflow-y-auto whitespace-pre-wrap text-[0.78rem] leading-relaxed text-[var(--text-muted)]">
+                    {availableUpdate.body}
+                  </div>
+                )}
+
+                {updateStatus === "downloading" && (
+                  <div className="mt-2.5">
+                    <div className="mb-1 flex justify-between text-[0.76rem] text-[var(--text-muted)]">
+                      <span>جاري تحميل التحديث وتثبيته…</span>
+                      <span dir="ltr">
+                        {formatMegabytes(downloadedBytes)} MB
+                        {totalBytes
+                          ? ` / ${formatMegabytes(totalBytes)} MB (${toAr(progressPercent)}%)`
+                          : ""}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--border)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--accent)] transition-all duration-150"
+                        style={{ width: `${Math.min(100, progressPercent)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
         </div>
 
         {/* Keyboard shortcuts */}
