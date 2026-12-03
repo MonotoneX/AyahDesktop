@@ -19,19 +19,21 @@ AyahDesktop/
 │   ├── index.css               # Themes, Noto Naskh Arabic fonts, Mushaf fonts, touch CSS
 │   ├── lib/
 │   │   ├── tauri.ts            # Typed Tauri `invoke()` wrappers + `assetBaseUrl()`
+│   │   ├── theme.ts            # `useResolvedTheme()` (live `prefers-color-scheme` for `system` mode)
+│   │   ├── updater.ts          # Zustand updater manager (`tauri-plugin-updater` + `tauri-plugin-process`)
 │   │   └── utils.ts            # `cn()`, Western Arabic numeral formatter (`toAr`), time formatting
 │   ├── state/atoms.ts          # Effect Atoms (`bootstrapAtom`, `pageAtomFamily`, `tafsirEntriesAtom`, `searchResultsAtom`)
 │   ├── store/useAyahStore.ts   # Zustand global store (settings, bookmarks, playbackConfig, UI state)
 │   ├── components/
 │   │   ├── MushafView.tsx      # 15-line Mushaf image & reflow renderer, ornaments, RTL touch swipe, context menu triggers
 │   │   ├── VerseContextMenu.tsx # Android-style right-click / long-touch verse menu (bookmarks, play, play until, tafsir, notes)
-│   │   ├── Sidebar.tsx         # Right column: Search, Suras, Parts, Bookmarks, Favorites, Notes, Khatmah + Audio dock
-│   │   ├── TafsirPanel.tsx     # Left column: multi-Tafsir picker/reorder and rich formatted Tafsir content (selectable text)
-│       ├── AudioPlayerBar.tsx  # Right-column audio dock + range/repeat playback engine
-│       ├── PlayUntilDialog.tsx # "تشغيل إلى…" stop-target dialog (page/sura/continuous/custom)
-│       ├── PlaybackConfigDialog.tsx # "إعدادات التلاوة" range + per-verse & per-range repeat dialog
-│       ├── SettingsDialog.tsx  # Theme, zoom, font scale, render mode, backup import/export
-│       └── ui/                 # shadcn-style themed primitives (`button`, `dialog`, `input`, `select`, `slider`)
+│   │   ├── Sidebar.tsx         # Right column: docked top controls + Search, Suras, Parts, Bookmarks, Favorites, Notes, Khatmah + Audio dock
+│   │   ├── TafsirPanel.tsx     # Left column: docked utility controls + multi-Tafsir picker/reorder and rich formatted Tafsir content (selectable text)
+│   │   ├── AudioPlayerBar.tsx  # Right-column audio dock + range/repeat playback engine
+│   │   ├── PlayUntilDialog.tsx # "تشغيل إلى…" stop-target dialog (page/sura/continuous/custom)
+│   │   ├── PlaybackConfigDialog.tsx # "إعدادات التلاوة" range + per-verse & per-range repeat dialog
+│   │   ├── SettingsDialog.tsx  # Theme, zoom, font scale, render mode, auto-hide toggle, backup import/export, in-app updates
+│   │   └── ui/                 # shadcn-style themed primitives (`button`, `dialog`, `input`, `select`, `slider`, `switch`)
 ├── crates/
 │   ├── ayah-core/              # Pure Rust data layer (SQLite repos, CDN URLs, asset discovery, models)
 │   │   ├── src/
@@ -43,13 +45,13 @@ AyahDesktop/
 │   │   │   ├── cdn.rs          # Official Ayah CDN URL builders (MP3 audio & downloadable tafsir zips)
 │   │   │   └── models.rs       # Shared serde DTOs
 │   │   └── tests/core_tests.rs # Integration tests against bundled SQLite DBs
-│   └── ayah-desktop/           # Tauri backend logic (IPC commands, `ayah://` asset protocol, loopback HTTP Range audio server)
+│   └── ayah-desktop/           # Tauri backend logic (IPC commands, `ayah://` asset protocol, loopback HTTP Range audio server, debug MCP bridge)
 │       └── src/
-│           ├── lib.rs          # `run(tauri::Context)`, `ayah://` handler, `127.0.0.1:0` HTTP 206 Range server
+│           ├── lib.rs          # `run(tauri::Context)`, `ayah://` handler, `127.0.0.1:0` HTTP 206 Range server, updater & debug `mcp-bridge`
 │           └── commands.rs     # All `#[tauri::command]` handlers
 ├── src-tauri/                  # Thin Tauri v2 CLI shell
-│   ├── tauri.conf.json         # App metadata, devUrl, frontendDist, icons, bundled `resources`
-│   ├── capabilities/default.json
+│   ├── tauri.conf.json         # App metadata, `withGlobalTauri`, devUrl, frontendDist, icons, updater config, bundled `resources`
+│   ├── capabilities/default.json # Grants `core:default`, `mcp-bridge:default`, `updater:default`, `process:allow-restart`
 │   ├── icons/                  # Desktop `.ico`, `.icns`, and PNG icon set
 │   └── src/
 │       ├── lib.rs              # Calls `ayah_desktop::run(tauri::generate_context!())`
@@ -105,7 +107,12 @@ Keep these user-specified requirements intact when modifying the UI:
    - Right-clicking or long-touching (420ms) a verse opens `VerseContextMenu` (matching Android Ayah's grouped card menu: header with Surah:Verse, Favorite ★, Copy; Bookmarks card with primary slot + expandable `فاصل آخر…`; Playback card with `تلاوة` & `تشغيل إلى…`; Library card `المكتبة — التفسير ومعاني الكلمات` to open the Tafsir panel; Notes card `الملاحظات` with inline editor).
    - `TafsirPanel` shows only the multi-Tafsir picker/reorder drawer and formatted Tafsir entries (no verse action properties).
    - UI text and titles are `user-select: none` globally; **only Tafsir entry text** (and form inputs) is user-selectable.
-5. **Themes, Responsive Sidebars & Touch Support:**
+5. **Full-Height Layout, Split Right/Left Controls & Auto-Hide (`router.tsx`, `Sidebar.tsx`, `TafsirPanel.tsx`):**
+   - **No full-width top bar:** `<main>` occupies 100% of the vertical viewport height so Mushaf pages get maximum vertical space.
+   - **Right controls (Index & Page Navigation):** When `Sidebar` is open, `آية` brand, collapse button, and the RTL page switcher (`>` `[page] / 604` `<`) live in `Sidebar`'s header. When `Sidebar` is closed, they appear in a compact floating pill anchored at `top-3 right-3` (`data-testid="floating-right-controls"`).
+   - **Left controls (View Mode, Tafsir & Settings):** When `TafsirPanel` is open, the single/dual page toggle and Settings button (with update badge dot) live in `TafsirPanel`'s header alongside the close button. When `TafsirPanel` is closed, they appear with the `التفسير` toggle in a compact floating pill anchored at `top-3 left-3` (`data-testid="floating-left-controls"`).
+   - **Auto-hide when idle:** Floating corner pills fade out after ~2.8s of inactivity and reappear on mouse movement, hover, page-input focus, top-edge touch, or background tap. Controlled by `"إخفاء أزرار الزوايا تلقائيًا"` in Settings (stored in `localStorage` under `ayah_pref_autohide_controls`, default `true`).
+6. **Themes, Responsive Sidebars & Touch Support:**
    - Theme modes: `system` (`النظام`, live `prefers-color-scheme`), `light` (`نهاري`), `dark` (`ليلي`), `darker_night` (`ليلي داكن`).
    - Remember desktop sidebar open/closed preferences in `localStorage` (`ayah_pref_sidebar`, `ayah_pref_tafsir`); collapse into overlay drawers on narrow screens and restore desktop layout when maximized again.
    - **RTL touch swipe** on `MushafView`: swipe right (`dx > 0`) → next page, swipe left (`dx < 0`) → previous page, with damped live drag feedback and synthetic click suppression.
@@ -124,6 +131,8 @@ Keep these user-specified requirements intact when modifying the UI:
   - WebKitGTK resets `currentTime` to `0` on initial stream start — `pendingSeekRef` re-applies the target verse timestamp across `loadedmetadata`, `playing`, and `timeupdate`.
 - **Native `<select>` on Linux GTK dark mode:**
   - Never use raw `<select>` — GTK renders white-on-white dropdowns in dark themes. Always use our themed `src/components/ui/select.tsx`.
+- **Vite file watcher ignores (`vite.config.ts`):**
+  - `server.watch.ignored` excludes `**/target/**`, `**/assets/quran-images/**`, `**/assets/qcf-fonts/**`, and `**/decompiled/**` to avoid inotify exhaustion during `tauri dev`.
 - **Cargo build speed:**
   - Root `Cargo.toml` sets `[profile.dev.package."*"] debug = false; opt-level = 1` to keep incremental dev builds fast. Avoid switching between host shell and `nix-shell` in the same `target/` dir, as changing `CC`/`PKG_CONFIG_PATH` invalidates all crate caches.
 
@@ -145,6 +154,37 @@ npm run build
 cargo check --workspace
 cargo test --workspace
 ```
+
+### Testing & Automating the Running App with Tauri MCP (`tauri-mcp`)
+Debug builds (`#[cfg(debug_assertions)]` in `crates/ayah-desktop/src/lib.rs`) automatically start `tauri-plugin-mcp-bridge` on `127.0.0.1:9223` (excluded from release builds). `src-tauri/tauri.conf.json` enables `"withGlobalTauri": true` and `src-tauri/capabilities/default.json` grants `"mcp-bridge:default"`.
+
+```bash
+# 1. Start the app in dev mode (or run Vite + target/debug/ayah-desktop-app)
+npx tauri dev
+
+# 2. Connect a stateful automation session via the tauri-mcp CLI
+tauri-mcp driver-session start --host 127.0.0.1 --port 9223
+
+# 3. Inspect, interact, capture logs/screenshots, or invoke IPC commands
+tauri-mcp webview-dom-snapshot --type accessibility --selector "main"
+tauri-mcp webview-find-element --selector "[data-testid='floating-right-controls']" --json
+tauri-mcp webview-interact --action click --selector "button[title='الفهرس']"
+tauri-mcp webview-execute-js --script "return { w: window.innerWidth, h: window.innerHeight }"
+tauri-mcp webview-screenshot --file-path /tmp/ayah-check.png
+tauri-mcp read-logs --source console --lines 50
+tauri-mcp manage-window --action resize --width 1400 --height 880
+
+# 4. Always clean up the session when finished
+tauri-mcp driver-session stop
+```
+
+> **Headless Linux note (no X11/Wayland display):** If `DISPLAY` and `WAYLAND_DISPLAY` are unset and `Xvfb` is unavailable, you can still launch the debug binary and run DOM/JS/IPC/console tests via GTK's `broadwayd`:
+> ```bash
+> broadwayd :5 &
+> npm run dev &
+> GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 WEBKIT_DISABLE_DMABUF_RENDERER=1 ./target/debug/ayah-desktop-app &
+> ```
+> Note that `broadwayd` without a connected browser client reports an unset DPI to WebKitGTK (causing negative `devicePixelRatio` / collapsed CSS `100vw` in screenshots), so use `broadwayd` for DOM, accessibility, JS state, console, and IPC verification, and a real display (or `Xvfb`) for visual pixel screenshots.
 
 ### Build Self-Contained Linux AppImage
 > **Important on Ubuntu 24.04+ / 26.04+:** `NO_STRIP=true` is set in `build:linux` so `linuxdeploy`'s bundled `strip` does not fail on `.relr.dyn` sections.
