@@ -1,6 +1,11 @@
+import * as React from "react";
+import { listen } from "@tauri-apps/api/event";
 import {
   type ImportBackupResult,
   type MushafRenderMode,
+  type QcfCacheStatus,
+  type QcfDownloadProgress,
+  type QcfVersion,
   type ThemeMode,
   tauriInvoke,
 } from "@/lib/tauri";
@@ -20,6 +25,61 @@ export function SettingsDialog() {
   const setNotes = useAyahStore((s) => s.setNotes);
   const showToast = useAyahStore((s) => s.showToast);
 
+  const [qcfStatus, setQcfStatus] = React.useState<QcfCacheStatus | null>(null);
+  const [downloadingVer, setDownloadingVer] = React.useState<QcfVersion | null>(
+    null
+  );
+  const [downloadProgress, setDownloadProgress] =
+    React.useState<QcfDownloadProgress | null>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void tauriInvoke<QcfCacheStatus>("get_qcf_cache_status")
+      .then((st) => {
+        if (active) setQcfStatus(st);
+      })
+      .catch(() => {});
+
+    let unlisten: (() => void) | null = null;
+    void listen<QcfDownloadProgress>("qcf-download-progress", (event) => {
+      if (active) setDownloadProgress(event.payload);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+
+    return () => {
+      active = false;
+      if (unlisten) unlisten();
+    };
+  }, [open]);
+
+  const handleDownloadAllQcf = async (version: QcfVersion) => {
+    if (downloadingVer) return;
+    setDownloadingVer(version);
+    setDownloadProgress({
+      version,
+      completed:
+        version === "v1"
+          ? (qcfStatus?.v1_cached ?? 0)
+          : (qcfStatus?.v2_cached ?? 0),
+      total: 604,
+    });
+    try {
+      const updated = await tauriInvoke<QcfCacheStatus>(
+        "download_all_qcf_fonts",
+        { version }
+      );
+      setQcfStatus(updated);
+      showToast(`تم تحميل جميع خطوط المصحف (${version.toUpperCase()}) بنجاح`);
+    } catch (err) {
+      showToast(String(err));
+    } finally {
+      setDownloadingVer(null);
+      setDownloadProgress(null);
+    }
+  };
+
   const setFontScale = (val: number) => {
     const clamped = Math.max(0.85, Math.min(1.6, Math.round(val * 20) / 20));
     updateSettings({ font_scale: clamped });
@@ -38,7 +98,9 @@ export function SettingsDialog() {
   ];
 
   const renderModes: { id: MushafRenderMode; label: string }[] = [
-    { id: "mushaf_images", label: "صفحات المصحف" },
+    { id: "mushaf_images", label: "صور المصحف" },
+    { id: "qcf_v1", label: "خط QCF v1" },
+    { id: "qcf_v2", label: "خط QCF v2" },
     { id: "uthmanic_text", label: "النص العثماني" },
   ];
 
@@ -135,30 +197,109 @@ export function SettingsDialog() {
         </div>
 
         {/* Render Mode */}
-        <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
-          <div className="min-w-0 flex-1">
-            <div className="text-[0.94rem] font-bold">طريقة عرض المصحف</div>
-            <div className="text-[0.8rem] text-[var(--text-muted)]">
-              صفحات مصحف المدينة المصورة أو النص العثماني
+        <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[0.94rem] font-bold">طريقة عرض المصحف</div>
+              <div className="text-[0.8rem] text-[var(--text-muted)]">
+                صور مصحف المدينة، أو خطوط مجمع الملك فهد المتجهة (QCF v1 / v2)، أو النص العثماني
+              </div>
+            </div>
+            <div className="inline-flex flex-wrap rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-1">
+              {renderModes.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => updateSettings({ render_mode: m.id })}
+                  className={cn(
+                    "cursor-pointer rounded-lg px-2.5 py-1.5 text-[0.8rem] font-semibold transition-colors",
+                    settings.render_mode === m.id
+                      ? "bg-[var(--accent)] text-[var(--accent-text)]"
+                      : "text-[var(--text)] hover:bg-[var(--surface)]"
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
           </div>
-          <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-1">
-            {renderModes.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => updateSettings({ render_mode: m.id })}
-                className={cn(
-                  "cursor-pointer rounded-lg px-3 py-1.5 text-[0.82rem] font-semibold transition-colors",
-                  settings.render_mode === m.id
-                    ? "bg-[var(--accent)] text-[var(--accent-text)]"
-                    : "text-[var(--text)] hover:bg-[var(--surface)]"
-                )}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+
+          {qcfStatus?.db_available && (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)]/70 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-[0.82rem] font-bold text-[var(--text)]">
+                  خطوط الصفحات المتجهة (QCF WOFF2) للعمل دون إنترنت
+                </span>
+                <span className="text-[0.76rem] text-[var(--text-muted)]">
+                  تُحمَّل تلقائيًا عند التصفح
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[0.8rem]">
+                <div className="flex items-center gap-2">
+                  <span className="text-[var(--text-muted)]">
+                    QCF v1 (1405هـ):{" "}
+                    <strong className="text-[var(--text)]">
+                      {toAr(qcfStatus.v1_cached)} / {toAr(qcfStatus.total_pages)}
+                    </strong>
+                  </span>
+                  {qcfStatus.v1_cached < qcfStatus.total_pages && (
+                    <Button
+                      size="sm"
+                      disabled={downloadingVer !== null}
+                      onClick={() => handleDownloadAllQcf("v1")}
+                    >
+                      {downloadingVer === "v1" ? "جاري التحميل…" : "تحميل الكل"}
+                    </Button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[var(--text-muted)]">
+                    QCF v2 (1423هـ):{" "}
+                    <strong className="text-[var(--text)]">
+                      {toAr(qcfStatus.v2_cached)} / {toAr(qcfStatus.total_pages)}
+                    </strong>
+                  </span>
+                  {qcfStatus.v2_cached < qcfStatus.total_pages && (
+                    <Button
+                      size="sm"
+                      disabled={downloadingVer !== null}
+                      onClick={() => handleDownloadAllQcf("v2")}
+                    >
+                      {downloadingVer === "v2" ? "جاري التحميل…" : "تحميل الكل"}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {downloadProgress && (
+                <div className="mt-2.5">
+                  <div className="mb-1 flex justify-between text-[0.75rem] text-[var(--text-muted)]">
+                    <span>
+                      تحميل خطوط {downloadProgress.version.toUpperCase()}…
+                    </span>
+                    <span>
+                      {toAr(downloadProgress.completed)} /{" "}
+                      {toAr(downloadProgress.total)} (
+                      {toAr(
+                        Math.round(
+                          (downloadProgress.completed / downloadProgress.total) *
+                            100
+                        )
+                      )}
+                      ٪)
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--border)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent)] transition-all duration-150"
+                      style={{
+                        width: `${Math.min(100, (downloadProgress.completed / downloadProgress.total) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Dual Page */}

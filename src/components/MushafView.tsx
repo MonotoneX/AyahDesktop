@@ -7,18 +7,37 @@ import pageMarkerLight from "@/assets/ornaments/page_marker_light.png";
 import pageMarkerDark from "@/assets/ornaments/page_marker_dark.png";
 import chapterHeaderLight from "@/assets/ornaments/chapter_header_light.png";
 import chapterHeaderDark from "@/assets/ornaments/chapter_header_dark.png";
-import { assetBaseUrl, type MushafPageData, type Verse, tauriInvoke } from "@/lib/tauri";
+import { preloadQcfPage } from "@/lib/qcf";
+import {
+  assetBaseUrl,
+  type MushafPageData,
+  type MushafRenderMode,
+  type Verse,
+  tauriInvoke,
+} from "@/lib/tauri";
 import { useResolvedTheme } from "@/lib/theme";
 import { cn, toAr } from "@/lib/utils";
 import { pageAtomFamily } from "@/state/atoms";
 import { useAyahStore } from "@/store/useAyahStore";
+import { QcfMushafPage } from "./QcfMushafPage";
 
-const preloadedPages = new Set<number>();
+const preloadedImagePages = new Set<number>();
 
-/** Preloads the 15 Mushaf line PNGs and warms SQLite page cache for adjacent pages. */
-function preloadMushafPage(pageNum: number) {
-  if (pageNum < 1 || pageNum > 604 || preloadedPages.has(pageNum)) return;
-  preloadedPages.add(pageNum);
+/** Preloads adjacent page data and either line PNGs or QCF WOFF2 vector fonts. */
+function preloadMushafPage(pageNum: number, renderMode: MushafRenderMode) {
+  if (pageNum < 1 || pageNum > 604) return;
+
+  if (renderMode === "qcf_v1" || renderMode === "qcf_v2") {
+    const version = renderMode === "qcf_v1" ? "v1" : "v2";
+    void tauriInvoke<MushafPageData>("get_page", { pageNumber: pageNum }).catch(
+      () => {}
+    );
+    preloadQcfPage(version, pageNum);
+    return;
+  }
+
+  if (preloadedImagePages.has(pageNum)) return;
+  preloadedImagePages.add(pageNum);
 
   void tauriInvoke<MushafPageData>("get_page", { pageNumber: pageNum }).catch(
     () => {}
@@ -182,10 +201,15 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
 
   const chapterByNum = (num: number) => chapters.find((c) => c.number === num);
 
+  const isFixedMushafLayout =
+    renderMode === "mushaf_images" ||
+    renderMode === "qcf_v1" ||
+    renderMode === "qcf_v2";
+
   return (
     <article
       style={
-        renderMode === "mushaf_images"
+        isFixedMushafLayout
           ? { width: `min(${targetWidthPx}px, 100%)` }
           : { width: `min(${Math.round(740 * mushafZoom)}px, 100%)` }
       }
@@ -197,7 +221,26 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
         <span className="font-bold text-[var(--accent)]">{suraNames}</span>
       </div>
 
-      {renderMode === "mushaf_images" ? (
+      {renderMode === "qcf_v1" || renderMode === "qcf_v2" ? (
+        <QcfMushafPage
+          pageData={pageData}
+          version={renderMode === "qcf_v1" ? "v1" : "v2"}
+          chapters={chapters}
+          isDark={isDark}
+          selectedVerseId={selectedVerse?.verse_id ?? null}
+          playingVerseId={playingVerseId}
+          hoveredVerseId={hoveredVerseId}
+          setHoveredVerseId={setHoveredVerseId}
+          favoriteIds={favoriteIds}
+          bmByVerse={bmByVerse}
+          onSelectVerse={selectVerse}
+          onOpenContextMenu={openVerseContextMenu}
+          onStartLongPress={startLongPress}
+          onMoveLongPress={moveLongPress}
+          onCancelLongPress={cancelLongPress}
+          suppressVerseClickUntilRef={suppressVerseClickUntilRef}
+        />
+      ) : renderMode === "mushaf_images" ? (
         <div
           key={pageData.info.number}
           ref={gridRef}
@@ -489,6 +532,7 @@ export function MushafView({
   onPrevPage,
 }: MushafViewProps) {
   const dualPage = useAyahStore((s) => s.settings.dual_page);
+  const renderMode = useAyahStore((s) => s.settings.render_mode);
   const selectVerse = useAyahStore((s) => s.selectVerse);
   const rightNum =
     dualPage && pageNumber % 2 === 0 ? Math.max(1, pageNumber - 1) : pageNumber;
@@ -507,14 +551,14 @@ export function MushafView({
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
-      preloadMushafPage(rightNum + 1);
-      preloadMushafPage(rightNum + 2);
-      preloadMushafPage(rightNum + 3);
-      preloadMushafPage(rightNum - 1);
-      preloadMushafPage(rightNum - 2);
+      preloadMushafPage(rightNum + 1, renderMode);
+      preloadMushafPage(rightNum + 2, renderMode);
+      preloadMushafPage(rightNum + 3, renderMode);
+      preloadMushafPage(rightNum - 1, renderMode);
+      preloadMushafPage(rightNum - 2, renderMode);
     }, 60);
     return () => clearTimeout(timer);
-  }, [rightNum]);
+  }, [rightNum, renderMode]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     if (e.touches.length !== 1) {

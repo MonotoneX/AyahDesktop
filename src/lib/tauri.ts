@@ -188,7 +188,47 @@ export interface KhatmahPlan {
 }
 
 export type ThemeMode = "system" | "light" | "dark" | "darker_night";
-export type MushafRenderMode = "mushaf_images" | "uthmanic_text";
+export type MushafRenderMode =
+  | "mushaf_images"
+  | "qcf_v1"
+  | "qcf_v2"
+  | "uthmanic_text";
+export type QcfVersion = "v1" | "v2";
+
+export interface QcfWord {
+  verse_id: number;
+  chapter_number: number;
+  verse_number: number;
+  glyph_code: string;
+  is_end: boolean;
+}
+
+export interface QcfLine {
+  line_number: number;
+  line_type: "surah_name" | "basmallah" | "ayah" | string;
+  chapter_number: number | null;
+  is_centered: boolean;
+  words: QcfWord[];
+}
+
+export interface QcfPageData {
+  version: QcfVersion;
+  page_number: number;
+  lines: QcfLine[];
+}
+
+export interface QcfCacheStatus {
+  v1_cached: number;
+  v2_cached: number;
+  total_pages: number;
+  db_available: boolean;
+}
+
+export interface QcfDownloadProgress {
+  version: QcfVersion;
+  completed: number;
+  total: number;
+}
 
 export interface AppSettings {
   last_page: number;
