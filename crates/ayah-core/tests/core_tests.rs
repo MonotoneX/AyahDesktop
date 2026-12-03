@@ -3,8 +3,9 @@ use ayah_core::audio::AudioRepository;
 use ayah_core::cdn::CdnClient;
 use ayah_core::models::{
     AppSettings, BackupData, BackupFavorite, BackupNote, BookType, Bookmark, BookmarkColor,
-    KhatmahPlan, ThemeMode, Timing, VerseHighlight,
+    KhatmahPlan, MushafRenderMode, QcfVersion, ThemeMode, Timing, VerseHighlight,
 };
+use ayah_core::qcf_repo::QcfRepository;
 use ayah_core::quran_repo::QuranRepository;
 use ayah_core::tafsir_repo::TafsirRepository;
 use ayah_core::user_repo::UserRepository;
@@ -31,6 +32,14 @@ fn cdn_urls_match_android_apk() {
     assert_eq!(
         CdnClient::audio_track_url("abdulsamad", 114, 2),
         "https://audio.ayah.app/abdulsamad/114-2.mp3"
+    );
+    assert_eq!(
+        CdnClient::qcf_font_url(QcfVersion::V1, 1),
+        "https://verses.quran.foundation/fonts/quran/hafs/v1/woff2/p1.woff2"
+    );
+    assert_eq!(
+        CdnClient::qcf_font_url(QcfVersion::V2, 604),
+        "https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p604.woff2"
     );
 }
 
@@ -189,4 +198,43 @@ fn bundled_databases_load_and_query_arabic_quran_and_tafsir() {
         let timings = audio.get_timings(&track.track_id).unwrap();
         assert!(!timings.is_empty());
     }
+
+    // QCF v1/v2 DB
+    let qcf_db = assets.join("databases/qcf.db");
+    if qcf_db.exists() {
+        let qcf = QcfRepository::open(&qcf_db).expect("open qcf.db");
+        for ver in [QcfVersion::V1, QcfVersion::V2] {
+            let p1 = qcf.get_page(ver, 1).unwrap();
+            assert_eq!(p1.lines.len(), 8);
+            assert_eq!(p1.lines[0].line_type, "surah_name");
+            assert_eq!(p1.lines[0].chapter_number, Some(1));
+            assert_eq!(p1.lines[1].line_type, "ayah");
+            assert!(!p1.lines[1].words.is_empty());
+
+            // Surah At-Tawbah (page 187) must NOT have a basmallah line
+            let p187 = qcf.get_page(ver, 187).unwrap();
+            assert_eq!(p187.lines[0].line_type, "surah_name");
+            assert_eq!(p187.lines[0].chapter_number, Some(9));
+            assert_eq!(p187.lines[1].line_type, "ayah");
+
+            // Page 604 has 3 surah headers (112, 113, 114) and 3 basmallahs
+            let p604 = qcf.get_page(ver, 604).unwrap();
+            let headers = p604
+                .lines
+                .iter()
+                .filter(|l| l.line_type == "surah_name")
+                .count();
+            let basmallahs = p604
+                .lines
+                .iter()
+                .filter(|l| l.line_type == "basmallah")
+                .count();
+            assert_eq!(headers, 3);
+            assert_eq!(basmallahs, 3);
+        }
+    }
+
+    // Ensure new MushafRenderMode variants serialize cleanly
+    let mode_json = serde_json::to_string(&MushafRenderMode::QcfV2).unwrap();
+    assert_eq!(mode_json, "\"qcf_v2\"");
 }

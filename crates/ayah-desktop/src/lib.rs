@@ -5,8 +5,8 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 
 use ayah_core::assets::{
-    mushaf_line_image_path, user_data_dir, FONT_HAFS_SMART, FONT_NOTO_SANS_ARABIC,
-    FONT_QURAN_NUMBERS, FONT_QURAN_TITLES,
+    locate_qcf_font, mushaf_line_image_path, user_data_dir, FONT_HAFS_SMART,
+    FONT_NOTO_SANS_ARABIC, FONT_QURAN_NUMBERS, FONT_QURAN_TITLES,
 };
 use commands::AppState;
 use tauri::http::{header, Request, Response, StatusCode};
@@ -151,7 +151,11 @@ fn handle_audio_http_conn(mut stream: TcpStream, audio_cache_dir: &Path) -> std:
     Ok(())
 }
 
-fn serve_ayah_asset(assets_dir: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+fn serve_ayah_asset(
+    assets_dir: &Path,
+    data_dir: &Path,
+    request: &Request<Vec<u8>>,
+) -> Response<Vec<u8>> {
     let trimmed = request.uri().path().trim_start_matches('/');
 
     // 1. Embedded fonts
@@ -174,7 +178,41 @@ fn serve_ayah_asset(assets_dir: &Path, request: &Request<Vec<u8>>) -> Response<V
         }
     }
 
-    // 2. Mushaf line PNGs
+    // 2. Per-page QCF v1/v2 WOFF2 vector fonts (`qcf-fonts/{v1|v2}/p{page}.woff2`)
+    if let Some(rest) = trimmed.strip_prefix("qcf-fonts/") {
+        let mut parts = rest.split('/');
+        if let (Some(ver), Some(file_s), None) = (parts.next(), parts.next(), parts.next()) {
+            if matches!(ver, "v1" | "v2") {
+                if let Some(page_s) = file_s
+                    .strip_prefix('p')
+                    .and_then(|s| s.strip_suffix(".woff2"))
+                {
+                    if let Ok(page) = page_s.parse::<i32>() {
+                        if (1..=604).contains(&page) {
+                            if let Some(font_path) =
+                                locate_qcf_font(assets_dir, data_dir, ver, page)
+                            {
+                                if let Ok(data) = std::fs::read(&font_path) {
+                                    return Response::builder()
+                                        .status(StatusCode::OK)
+                                        .header(header::CONTENT_TYPE, "font/woff2")
+                                        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                                        .header(
+                                            header::CACHE_CONTROL,
+                                            "public, max-age=31536000, immutable",
+                                        )
+                                        .body(data)
+                                        .unwrap();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Mushaf line PNGs
     if let Some(rest) = trimmed.strip_prefix("quran-images/") {
         let mut parts = rest.split('/');
         if let (Some(page_s), Some(file_s), None) = (parts.next(), parts.next(), parts.next()) {
@@ -211,15 +249,20 @@ pub fn run(context: tauri::Context) {
 
     let app_state = AppState::init(local_audio_port);
     let assets_dir = app_state.assets_dir.clone();
+    let data_dir = app_state.data_dir.clone();
 
     let mut builder = tauri::Builder::default()
         .manage(app_state)
         .register_uri_scheme_protocol("ayah", move |_ctx, request| {
-            serve_ayah_asset(&assets_dir, &request)
+            serve_ayah_asset(&assets_dir, &data_dir, &request)
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_bootstrap,
             commands::get_page,
+            commands::get_qcf_page,
+            commands::ensure_qcf_font,
+            commands::get_qcf_cache_status,
+            commands::download_all_qcf_fonts,
             commands::get_verse_by_ref,
             commands::search_verses,
             commands::get_tafsir,

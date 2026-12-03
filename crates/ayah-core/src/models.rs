@@ -346,22 +346,91 @@ impl ThemeMode {
     }
 }
 
-/// Mushaf display mode: authentic page line PNGs vs Uthmanic text reflow.
+/// Mushaf display mode: authentic page line PNGs, per-page QCF vector fonts (v1/v2), or Uthmanic text reflow.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum MushafRenderMode {
     #[default]
     MushafImages,
+    QcfV1,
+    QcfV2,
     UthmanicText,
 }
 
 impl MushafRenderMode {
     pub fn arabic_label(&self) -> &'static str {
         match self {
-            MushafRenderMode::MushafImages => "صفحات المصحف",
+            MushafRenderMode::MushafImages => "صور المصحف",
+            MushafRenderMode::QcfV1 => "خط المصحف v1",
+            MushafRenderMode::QcfV2 => "خط المصحف v2",
             MushafRenderMode::UthmanicText => "النص العثماني",
         }
     }
+}
+
+/// King Fahd Complex per-page QCF WOFF2 font version.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum QcfVersion {
+    /// 1405H Madinah Mushaf (QCF v1)
+    V1,
+    /// 1423H/1441H Madinah Mushaf (QCF v2)
+    V2,
+}
+
+impl QcfVersion {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            QcfVersion::V1 => "v1",
+            QcfVersion::V2 => "v2",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.to_ascii_lowercase().as_str() {
+            "v1" | "qcf_v1" => Some(QcfVersion::V1),
+            "v2" | "qcf_v2" => Some(QcfVersion::V2),
+            _ => None,
+        }
+    }
+}
+
+/// A single word or verse-end glyph in a per-page QCF WOFF2 font.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QcfWord {
+    pub verse_id: i32,
+    pub chapter_number: i32,
+    pub verse_number: i32,
+    pub glyph_code: String,
+    pub is_end: bool,
+}
+
+/// A single rendered line on a QCF vector Mushaf page (1..=15).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QcfLine {
+    pub line_number: i32,
+    /// `"surah_name"`, `"basmallah"`, or `"ayah"`.
+    pub line_type: String,
+    pub chapter_number: Option<i32>,
+    pub is_centered: bool,
+    pub words: Vec<QcfWord>,
+}
+
+/// Complete per-page QCF vector glyph layout returned to the frontend.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QcfPageData {
+    pub version: QcfVersion,
+    pub page_number: i32,
+    pub lines: Vec<QcfLine>,
+}
+
+/// Offline cache status for QCF per-page WOFF2 fonts.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QcfCacheStatus {
+    pub v1_cached: usize,
+    pub v2_cached: usize,
+    pub total_pages: usize,
+    pub db_available: bool,
 }
 
 fn default_font_scale() -> f32 {

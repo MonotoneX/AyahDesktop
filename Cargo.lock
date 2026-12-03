@@ -328,6 +328,7 @@ dependencies = [
  "ayah-desktop",
  "tauri",
  "tauri-build",
+ "tauri-plugin-mcp-bridge",
 ]
 
 [[package]]

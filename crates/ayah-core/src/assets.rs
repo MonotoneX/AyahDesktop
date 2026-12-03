@@ -98,3 +98,36 @@ pub fn mushaf_line_image_path(assets_dir: &Path, page_number: i32, line_1_based:
         .join(page_number.to_string())
         .join(format!("{line_1_based}.png"))
 }
+
+/// Path to a QCF per-page WOFF2 font file (`{base_dir}/qcf-fonts/{version}/p{page}.woff2`).
+pub fn qcf_font_path(base_dir: &Path, version: &str, page_number: i32) -> PathBuf {
+    base_dir
+        .join("qcf-fonts")
+        .join(version)
+        .join(format!("p{page_number}.woff2"))
+}
+
+/// Locates a QCF WOFF2 font file, checking bundled `assets/qcf-fonts` first, then user cache.
+pub fn locate_qcf_font(
+    assets_dir: &Path,
+    data_dir: &Path,
+    version: &str,
+    page_number: i32,
+) -> Option<PathBuf> {
+    let bundled = qcf_font_path(assets_dir, version, page_number);
+    if bundled.exists() {
+        return Some(bundled);
+    }
+    let cached = qcf_font_path(data_dir, version, page_number);
+    if cached.exists() {
+        return Some(cached);
+    }
+    None
+}
+
+/// Counts how many of the 604 QCF WOFF2 page fonts are available locally (bundled or cached).
+pub fn count_cached_qcf_fonts(assets_dir: &Path, data_dir: &Path, version: &str) -> usize {
+    (1..=604)
+        .filter(|&page| locate_qcf_font(assets_dir, data_dir, version, page).is_some())
+        .count()
+}

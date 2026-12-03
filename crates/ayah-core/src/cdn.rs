@@ -4,10 +4,11 @@ use std::path::{Path, PathBuf};
 use anyhow::{anyhow, Context, Result};
 use reqwest::Client;
 
-use crate::models::BookType;
+use crate::models::{BookType, QcfVersion};
 
 pub const BOOKS_CDN_BASE: &str = "https://cdn.ayah.app/books";
 pub const AUDIO_CDN_BASE: &str = "https://audio.ayah.app";
+pub const QCF_FONTS_CDN_BASE: &str = "https://verses.quran.foundation/fonts/quran/hafs";
 
 /// HTTP client for Ayah's static CDN endpoints (Tafsir `.db.zip` books and reciter `.mp3` tracks).
 #[derive(Clone)]
@@ -40,6 +41,13 @@ impl CdnClient {
     /// Matches `J0/C0280d0.java`: `https://audio.ayah.app/{reciterId}/{chapter:03}-{version}.mp3`.
     pub fn audio_track_url(reciter_id: &str, chapter_number: i32, version: i32) -> String {
         format!("{AUDIO_CDN_BASE}/{reciter_id}/{chapter_number:03}-{version}.mp3")
+    }
+
+    /// Builds the Quran Foundation CDN URL for a King Fahd Complex per-page QCF WOFF2 font.
+    pub fn qcf_font_url(version: QcfVersion, page_number: i32) -> String {
+        let ver = version.as_str();
+        let page = page_number.clamp(1, 604);
+        format!("{QCF_FONTS_CDN_BASE}/{ver}/woff2/p{page}.woff2")
     }
 
     /// Downloads and extracts a Tafsir SQLite database into `dest_dir/{book.id}.db`.
@@ -103,6 +111,49 @@ impl CdnClient {
 
         let bytes = resp.bytes().await?;
         let tmp_path = reciter_dir.join(format!("{chapter_number:03}_{version}.mp3.part"));
+        tokio::fs::write(&tmp_path, &bytes).await?;
+        tokio::fs::rename(&tmp_path, &file_path).await?;
+        Ok(file_path)
+    }
+
+    /// Downloads (or returns cached) King Fahd Complex QCF WOFF2 font in
+    /// `cache_dir/{version}/p{page}.woff2`, validating the `wOF2` header before caching.
+    pub async fn ensure_qcf_font_cached(
+        &self,
+        version: QcfVersion,
+        page_number: i32,
+        cache_dir: &Path,
+    ) -> Result<PathBuf> {
+        let page = page_number.clamp(1, 604);
+        let ver_dir = cache_dir.join(version.as_str());
+        let file_path = ver_dir.join(format!("p{page}.woff2"));
+        if file_path.exists() {
+            return Ok(file_path);
+        }
+
+        tokio::fs::create_dir_all(&ver_dir).await?;
+        let url = Self::qcf_font_url(version, page);
+        let resp = self
+            .http
+            .get(&url)
+            .send()
+            .await
+            .with_context(|| format!("Failed to download QCF font from {url}"))?
+            .error_for_status()
+            .with_context(|| format!("QCF font CDN error for {url}"))?;
+
+        let bytes = resp.bytes().await?;
+        if bytes.len() < 4 || &bytes[..4] != b"wOF2" {
+            return Err(anyhow!(
+                "Invalid WOFF2 payload from {url} ({} bytes)",
+                bytes.len()
+            ));
+        }
+
+        let tmp_path = ver_dir.join(format!(
+            "p{page}.woff2.{}.part",
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
         tokio::fs::write(&tmp_path, &bytes).await?;
         tokio::fs::rename(&tmp_path, &file_path).await?;
         Ok(file_path)

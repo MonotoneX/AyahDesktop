@@ -1,25 +1,34 @@
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc, Mutex,
+};
 
-use ayah_core::assets::{locate_assets_dir, user_data_dir};
+use ayah_core::assets::{
+    count_cached_qcf_fonts, locate_assets_dir, locate_qcf_font, user_data_dir,
+};
 use ayah_core::audio::AudioRepository;
 use ayah_core::cdn::CdnClient;
 use ayah_core::models::{
     AppSettings, AudioStreamInfo, BackupData, BookCategory, BookEntry, Bookmark, BookmarkColor,
-    Chapter, Favorite, KhatmahPlan, MushafPageData, Note, Part, Quarter, Reciter, SearchResult,
-    Verse,
+    Chapter, Favorite, KhatmahPlan, MushafPageData, Note, Part, QcfCacheStatus, QcfPageData,
+    QcfVersion, Quarter, Reciter, SearchResult, Verse,
 };
+use ayah_core::qcf_repo::QcfRepository;
 use ayah_core::quran_repo::QuranRepository;
 use ayah_core::tafsir_repo::TafsirRepository;
 use ayah_core::user_repo::UserRepository;
 use serde::Serialize;
-use tauri::State;
+use tauri::{Emitter, State};
 
 pub struct AppState {
     pub assets_dir: PathBuf,
+    pub data_dir: PathBuf,
     pub audio_cache_dir: PathBuf,
+    pub qcf_cache_dir: PathBuf,
     pub local_audio_port: u16,
     pub quran: Mutex<Option<QuranRepository>>,
+    pub qcf: Mutex<Option<QcfRepository>>,
     pub tafsir: Mutex<TafsirRepository>,
     pub audio: Mutex<Option<AudioRepository>>,
     pub user: Mutex<UserRepository>,
@@ -33,7 +42,9 @@ impl AppState {
         let data_dir = user_data_dir();
         let books_dir = data_dir.join("books");
         let audio_cache_dir = data_dir.join("audio");
+        let qcf_cache_dir = data_dir.join("qcf-fonts");
         let _ = std::fs::create_dir_all(&audio_cache_dir);
+        let _ = std::fs::create_dir_all(&qcf_cache_dir);
         let user_db_path = data_dir.join("user.db");
 
         let user = UserRepository::open(&user_db_path)
@@ -51,13 +62,17 @@ impl AppState {
                 None
             }
         };
+        let qcf = QcfRepository::open(assets_dir.join("databases/qcf.db")).ok();
         let audio = AudioRepository::open(assets_dir.join("databases/audio.db")).ok();
 
         Self {
             assets_dir,
+            data_dir,
             audio_cache_dir,
+            qcf_cache_dir,
             local_audio_port,
             quran: Mutex::new(quran),
+            qcf: Mutex::new(qcf),
             tafsir: Mutex::new(tafsir),
             audio: Mutex::new(audio),
             user: Mutex::new(user),
@@ -545,4 +560,135 @@ pub async fn import_backup(
         favorites: load_favorites_with_verses(&user, quran.as_ref()),
         notes: load_notes_with_verses(&user, quran.as_ref()),
     }))
+}
+
+#[tauri::command]
+pub fn get_qcf_page(
+    version: String,
+    page_number: i32,
+    state: State<'_, AppState>,
+) -> Result<QcfPageData, String> {
+    let ver = QcfVersion::parse(&version)
+        .ok_or_else(|| format!("إصدار خط QCF غير صالح: {version}"))?;
+    let qcf_guard = state.qcf.lock().map_err(|e| e.to_string())?;
+    let qcf = qcf_guard
+        .as_ref()
+        .ok_or_else(|| "قاعدة بيانات خطوط المصحف المتجهة (qcf.db) غير متوفرة".to_string())?;
+    qcf.get_page(ver, page_number).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn ensure_qcf_font(
+    version: String,
+    page_number: i32,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    let ver = QcfVersion::parse(&version)
+        .ok_or_else(|| format!("إصدار خط QCF غير صالح: {version}"))?;
+    let page = page_number.clamp(1, 604);
+
+    if locate_qcf_font(&state.assets_dir, &state.data_dir, ver.as_str(), page).is_some() {
+        return Ok(true);
+    }
+
+    let cdn = state.cdn.clone();
+    let cache_dir = state.qcf_cache_dir.clone();
+    cdn.ensure_qcf_font_cached(ver, page, &cache_dir)
+        .await
+        .map_err(|e| format!("فشل تحميل خط الصفحة {page}: {e}"))?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub fn get_qcf_cache_status(state: State<'_, AppState>) -> Result<QcfCacheStatus, String> {
+    let db_available = state
+        .qcf
+        .lock()
+        .map_err(|e| e.to_string())?
+        .is_some();
+    Ok(QcfCacheStatus {
+        v1_cached: count_cached_qcf_fonts(&state.assets_dir, &state.data_dir, "v1"),
+        v2_cached: count_cached_qcf_fonts(&state.assets_dir, &state.data_dir, "v2"),
+        total_pages: 604,
+        db_available,
+    })
+}
+
+#[derive(Clone, Serialize)]
+pub struct QcfDownloadProgress {
+    pub version: String,
+    pub completed: usize,
+    pub total: usize,
+}
+
+#[tauri::command]
+pub async fn download_all_qcf_fonts(
+    version: String,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<QcfCacheStatus, String> {
+    let ver = QcfVersion::parse(&version)
+        .ok_or_else(|| format!("إصدار خط QCF غير صالح: {version}"))?;
+    let ver_str = ver.as_str().to_string();
+
+    let missing: Vec<i32> = (1..=604)
+        .filter(|&p| locate_qcf_font(&state.assets_dir, &state.data_dir, &ver_str, p).is_none())
+        .collect();
+
+    let already = 604usize.saturating_sub(missing.len());
+    let completed = Arc::new(AtomicUsize::new(already));
+    let _ = app.emit(
+        "qcf-download-progress",
+        QcfDownloadProgress {
+            version: ver_str.clone(),
+            completed: already,
+            total: 604,
+        },
+    );
+
+    if !missing.is_empty() {
+        let sem = Arc::new(tokio::sync::Semaphore::new(8));
+        let mut handles = Vec::with_capacity(missing.len());
+        for page in missing {
+            let sem_clone = Arc::clone(&sem);
+            let cdn = state.cdn.clone();
+            let cache_dir = state.qcf_cache_dir.clone();
+            let completed_clone = Arc::clone(&completed);
+            let app_clone = app.clone();
+            let ver_s = ver_str.clone();
+            handles.push(tokio::spawn(async move {
+                let _permit = sem_clone.acquire_owned().await.map_err(|e| e.to_string())?;
+                cdn.ensure_qcf_font_cached(ver, page, &cache_dir)
+                    .await
+                    .map_err(|e| format!("فشل تحميل خط الصفحة {page}: {e}"))?;
+                let done = completed_clone.fetch_add(1, Ordering::Relaxed) + 1;
+                if done % 4 == 0 || done == 604 {
+                    let _ = app_clone.emit(
+                        "qcf-download-progress",
+                        QcfDownloadProgress {
+                            version: ver_s,
+                            completed: done,
+                            total: 604,
+                        },
+                    );
+                }
+                Ok::<(), String>(())
+            }));
+        }
+
+        let mut first_err: Option<String> = None;
+        for h in handles {
+            match h.await {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) if first_err.is_none() => first_err = Some(e),
+                Err(e) if first_err.is_none() => first_err = Some(e.to_string()),
+                _ => {}
+            }
+        }
+        if let Some(err) = first_err {
+            return Err(err);
+        }
+    }
+
+    get_qcf_cache_status(state)
 }

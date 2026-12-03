@@ -5,8 +5,9 @@ decompiled/
 # APK binaries
 *.apk
 
-# Large extracted binary assets (regenerated via scripts/prepare_assets.sh)
+# Large extracted binary assets (regenerated via scripts/prepare_assets.sh & scripts/build_qcf_db.py)
 /assets/quran-images/
+/assets/qcf-fonts/
 /assets/databases/*.db
 
 # Rust build artifacts
