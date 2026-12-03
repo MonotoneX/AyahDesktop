@@ -212,7 +212,7 @@ pub fn run(context: tauri::Context) {
     let app_state = AppState::init(local_audio_port);
     let assets_dir = app_state.assets_dir.clone();
 
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .manage(app_state)
         .register_uri_scheme_protocol("ayah", move |_ctx, request| {
             serve_ayah_asset(&assets_dir, &request)
@@ -237,7 +237,18 @@ pub fn run(context: tauri::Context) {
             commands::save_settings,
             commands::export_backup,
             commands::import_backup,
-        ])
+        ]);
+
+    #[cfg(debug_assertions)]
+    {
+        builder = builder.plugin(
+            tauri_plugin_mcp_bridge::Builder::new()
+                .bind_address("127.0.0.1")
+                .build(),
+        );
+    }
+
+    builder
         .run(context)
         .expect("error while running Ayah Desktop");
 }
