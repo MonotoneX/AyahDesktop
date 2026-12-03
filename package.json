@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:linux": "NO_STRIP=true tauri build --bundles appimage",
+    "build:linux:arm64": "NO_STRIP=true tauri build --target aarch64-unknown-linux-gnu --bundles appimage",
     "build:windows": "tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis",
+    "build:windows:arm64": "tauri build --runner cargo-xwin --target aarch64-pc-windows-msvc --bundles nsis",
     "preview": "vite preview",
     "tauri": "tauri"
   },
