@@ -39,6 +39,11 @@
       "../assets/databases": "assets/databases",
       "../assets/quran-images": "assets/quran-images"
     },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser"
