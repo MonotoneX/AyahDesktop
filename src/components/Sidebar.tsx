@@ -19,6 +19,7 @@ interface SidebarProps {
   currentPageChapters: number[];
   onGoToPage: (page: number, verse?: Verse | null) => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
+  header?: React.ReactNode;
   footer?: React.ReactNode;
   hidden?: boolean;
   overlay?: boolean;
@@ -39,6 +40,7 @@ export function Sidebar({
   currentPageChapters,
   onGoToPage,
   searchInputRef,
+  header,
   footer,
   hidden = false,
   overlay = false,
@@ -168,6 +170,7 @@ export function Sidebar({
       )}
     >
       <div className="flex h-full w-[335px] max-w-[88vw] flex-col overflow-hidden">
+      {header}
       {/* Always-Ready Universal Search */}
       <div className="p-3 pb-2">
         <div className="relative">

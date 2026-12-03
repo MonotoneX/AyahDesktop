@@ -16,7 +16,9 @@ import { Switch } from "./ui/switch";
 export function SettingsDialog() {
   const open = useAyahStore((s) => s.settingsOpen);
   const settings = useAyahStore((s) => s.settings);
+  const autoHideFloatingControls = useAyahStore((s) => s.autoHideFloatingControls);
   const setSettingsOpen = useAyahStore((s) => s.setSettingsOpen);
+  const setAutoHideFloatingControls = useAyahStore((s) => s.setAutoHideFloatingControls);
   const updateSettings = useAyahStore((s) => s.updateSettings);
   const setFavorites = useAyahStore((s) => s.setFavorites);
   const setNotes = useAyahStore((s) => s.setNotes);
@@ -194,6 +196,20 @@ export function SettingsDialog() {
           <Switch
             checked={settings.dual_page}
             onCheckedChange={(v) => updateSettings({ dual_page: v })}
+          />
+        </div>
+
+        {/* Auto-hide Floating Corner Controls */}
+        <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+          <div className="min-w-0 flex-1">
+            <div className="text-[0.94rem] font-bold">إخفاء أزرار الزوايا تلقائيًا</div>
+            <div className="text-[0.8rem] text-[var(--text-muted)]">
+              إخفاء أزرار الفهرس والتفسير العائمة عند عدم الاستخدام وإظهارها عند تحريك المؤشر
+            </div>
+          </div>
+          <Switch
+            checked={autoHideFloatingControls}
+            onCheckedChange={(v) => setAutoHideFloatingControls(v)}
           />
         </div>
 

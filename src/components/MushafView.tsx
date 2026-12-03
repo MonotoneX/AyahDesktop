@@ -481,12 +481,14 @@ interface MushafViewProps {
   pageNumber: number;
   onNextPage: () => void;
   onPrevPage: () => void;
+  onBackgroundClick?: () => void;
 }
 
 export function MushafView({
   pageNumber,
   onNextPage,
   onPrevPage,
+  onBackgroundClick,
 }: MushafViewProps) {
   const dualPage = useAyahStore((s) => s.settings.dual_page);
   const selectVerse = useAyahStore((s) => s.selectVerse);
@@ -598,15 +600,18 @@ export function MushafView({
           e.preventDefault();
         }
       }}
-      onClick={() => selectVerse(null)}
-      className="flex min-h-0 min-w-0 flex-1 touch-pan-y items-start justify-center overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-6 sm:py-5"
+      onClick={() => {
+        selectVerse(null);
+        onBackgroundClick?.();
+      }}
+      className="flex min-h-0 min-w-0 flex-1 touch-pan-y items-start justify-center overflow-y-auto overflow-x-hidden px-3 py-2.5 sm:px-6 sm:py-3.5"
     >
       <div
         style={{
           transform: dragOffsetX !== 0 ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
         }}
         className={cn(
-          "flex w-full flex-wrap items-start justify-center gap-5 pb-6",
+          "flex w-full flex-wrap items-start justify-center gap-5 pb-3",
           !isDragging && "transition-transform duration-200 ease-out"
         )}
       >

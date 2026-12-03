@@ -17,6 +17,7 @@ import {
   Columns2,
   FileText,
   Menu,
+  PanelRightClose,
   Settings,
 } from "lucide-react";
 import { AudioPlayerBar } from "@/components/AudioPlayerBar";
@@ -31,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { type Verse } from "@/lib/tauri";
 import { useResolvedTheme } from "@/lib/theme";
 import { useUpdaterStore } from "@/lib/updater";
-import { toAr } from "@/lib/utils";
+import { cn, toAr } from "@/lib/utils";
 import { bootstrapAtom, pageAtomFamily } from "@/state/atoms";
 import { useAyahStore } from "@/store/useAyahStore";
 
@@ -132,8 +133,8 @@ function RootShell() {
           role="status"
           className={
             toast
-              ? "pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 translate-y-0 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] opacity-100 shadow-xl transition-all duration-250 ease-out"
-              : "pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 -translate-y-2 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] opacity-0 shadow-xl transition-all duration-250 ease-out"
+              ? "pointer-events-none fixed top-4 left-1/2 z-50 -translate-x-1/2 translate-y-0 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] opacity-100 shadow-xl transition-all duration-250 ease-out"
+              : "pointer-events-none fixed top-4 left-1/2 z-50 -translate-x-1/2 -translate-y-2 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] opacity-0 shadow-xl transition-all duration-250 ease-out"
           }
         >
           {renderedToast}
@@ -148,6 +149,77 @@ function RootShell() {
   );
 }
 
+interface PageSwitcherProps {
+  pageInput: string;
+  onPageInputChange: (value: string) => void;
+  onPrev: () => void;
+  onNext: () => void;
+  onSubmitPage: (page: number) => void;
+  onInputFocus?: () => void;
+  onInputBlur?: () => void;
+  showTotal?: boolean;
+}
+
+function PageSwitcher({
+  pageInput,
+  onPageInputChange,
+  onPrev,
+  onNext,
+  onSubmitPage,
+  onInputFocus,
+  onInputBlur,
+  showTotal = true,
+}: PageSwitcherProps) {
+  return (
+    <div className="flex shrink-0 items-center gap-1">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7"
+        onClick={onPrev}
+        title="الصفحة السابقة (سهم يمين أو سحب لليسار)"
+        aria-label="الصفحة السابقة"
+      >
+        <ChevronRight className="h-4 w-4" />
+      </Button>
+      <form
+        className="flex items-center gap-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const parsed = parseInt(pageInput.trim(), 10);
+          if (!Number.isNaN(parsed)) onSubmitPage(parsed);
+        }}
+      >
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label="رقم الصفحة"
+          value={pageInput}
+          onChange={(e) => onPageInputChange(e.target.value)}
+          onFocus={onInputFocus}
+          onBlur={onInputBlur}
+          className="h-7 w-11 rounded-md border border-[var(--border)] bg-[var(--surface-alt)] text-center text-[0.84rem] font-bold focus:border-[var(--accent)] focus:outline-none"
+        />
+        {showTotal && (
+          <span className="text-[0.76rem] text-[var(--text-muted)]">
+            / {toAr(604)}
+          </span>
+        )}
+      </form>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7"
+        onClick={onNext}
+        title="الصفحة التالية (سهم يسار أو سحب لليمين)"
+        aria-label="الصفحة التالية"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
 function ReaderPage() {
   const { pageNumber: rawPage } = useParams({ from: "/page/$pageNumber" });
   const pageNumber = Math.max(1, Math.min(604, parseInt(rawPage, 10) || 1));
@@ -158,6 +230,7 @@ function ReaderPage() {
 
   const sidebarOpen = useAyahStore((s) => s.sidebarOpen);
   const tafsirOpen = useAyahStore((s) => s.tafsirOpen);
+  const autoHideFloatingControls = useAyahStore((s) => s.autoHideFloatingControls);
   const settings = useAyahStore((s) => s.settings);
   const setSidebarOpen = useAyahStore((s) => s.setSidebarOpen);
   const setTafsirOpen = useAyahStore((s) => s.setTafsirOpen);
@@ -170,12 +243,100 @@ function ReaderPage() {
 
   const [pageInput, setPageInput] = React.useState(String(pageNumber));
   const [windowWidth, setWindowWidth] = React.useState(() => window.innerWidth);
+  const [floatingVisible, setFloatingVisible] = React.useState(true);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const floatingHoveredRef = React.useRef(false);
+  const floatingFocusedRef = React.useRef(false);
+  const floatingIdleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPointerWakeRef = React.useRef(0);
 
   // Responsive breakpoint: hide sidebars into overlay mode when space is too narrow for page + sidebars
   const compactThreshold = settings.dual_page ? 1520 : 1220;
   const isCompact = windowWidth < compactThreshold;
   const prevCompactRef = React.useRef(isCompact);
+
+  const clearFloatingTimer = React.useCallback(() => {
+    if (floatingIdleTimerRef.current) {
+      clearTimeout(floatingIdleTimerRef.current);
+      floatingIdleTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleFloatingHide = React.useCallback(() => {
+    clearFloatingTimer();
+    if (!autoHideFloatingControls) {
+      setFloatingVisible(true);
+      return;
+    }
+    if (floatingHoveredRef.current || floatingFocusedRef.current) return;
+    floatingIdleTimerRef.current = setTimeout(() => {
+      floatingIdleTimerRef.current = null;
+      if (!floatingHoveredRef.current && !floatingFocusedRef.current) {
+        setFloatingVisible(false);
+      }
+    }, 2800);
+  }, [autoHideFloatingControls, clearFloatingTimer]);
+
+  const wakeFloatingControls = React.useCallback(() => {
+    setFloatingVisible(true);
+    scheduleFloatingHide();
+  }, [scheduleFloatingHide]);
+
+  React.useEffect(() => {
+    const hasFloating = !sidebarOpen || !tafsirOpen;
+    if (!autoHideFloatingControls || !hasFloating) {
+      clearFloatingTimer();
+      setFloatingVisible(true);
+      return;
+    }
+
+    wakeFloatingControls();
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      const now = performance.now();
+      if (now - lastPointerWakeRef.current < 250) return;
+      lastPointerWakeRef.current = now;
+      wakeFloatingControls();
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t && t.clientY <= 96) {
+        wakeFloatingControls();
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    return () => {
+      clearFloatingTimer();
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("touchstart", onTouchStart);
+    };
+  }, [autoHideFloatingControls, sidebarOpen, tafsirOpen, clearFloatingTimer, wakeFloatingControls]);
+
+  const handleFloatingPointerEnter = () => {
+    floatingHoveredRef.current = true;
+    clearFloatingTimer();
+    setFloatingVisible(true);
+  };
+
+  const handleFloatingPointerLeave = () => {
+    floatingHoveredRef.current = false;
+    scheduleFloatingHide();
+  };
+
+  const handleFloatingInputFocus = () => {
+    floatingFocusedRef.current = true;
+    clearFloatingTimer();
+    setFloatingVisible(true);
+  };
+
+  const handleFloatingInputBlur = () => {
+    floatingFocusedRef.current = false;
+    scheduleFloatingHide();
+  };
 
   React.useEffect(() => {
     const onResize = () => setWindowWidth(window.innerWidth);
@@ -306,171 +467,223 @@ function ReaderPage() {
   }, [pageNumber, goToPage, setSidebarOpen, setTafsirOpen, selectVerse, updateSettings]);
 
   const firstCh = pageData?.chapters?.[0];
-  const headerSura = firstCh ? `سورة ${firstCh.arabic_title}` : "المصحف الشريف";
-  const headerSub = pageData
-    ? `الجزء ${toAr(pageData.info.part_number)} • صفحة ${toAr(pageNumber)}`
-    : `صفحة ${toAr(pageNumber)}`;
-
   const step = settings.dual_page ? 2 : 1;
+  const hideFloating = autoHideFloatingControls && !floatingVisible;
+
+  const sidebarHeader = (
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 shrink-0"
+          onClick={handleToggleSidebar}
+          title="إخفاء الفهرس"
+          aria-label="إخفاء الفهرس"
+        >
+          <PanelRightClose className="h-4 w-4" />
+        </Button>
+        <span className="text-[1.2rem] font-extrabold leading-none text-[var(--accent)]">
+          آية
+        </span>
+      </div>
+      <PageSwitcher
+        pageInput={pageInput}
+        onPageInputChange={setPageInput}
+        onPrev={() => goToPage(pageNumber - step)}
+        onNext={() => goToPage(pageNumber + step)}
+        onSubmitPage={(p) => goToPage(p)}
+      />
+    </div>
+  );
+
+  const tafsirHeaderActions = (
+    <>
+      <Button
+        variant={settings.dual_page ? "accent" : "ghost"}
+        size="icon"
+        className="h-8 w-8"
+        onClick={() => updateSettings({ dual_page: !settings.dual_page })}
+        title={
+          settings.dual_page
+            ? "صفحتان — التبديل إلى صفحة واحدة"
+            : "صفحة واحدة — التبديل إلى صفحتين"
+        }
+        aria-label="التبديل بين عرض صفحة واحدة أو صفحتين"
+      >
+        {settings.dual_page ? (
+          <Columns2 className="h-4 w-4" />
+        ) : (
+          <FileText className="h-4 w-4" />
+        )}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="relative h-8 w-8"
+        onClick={() => setSettingsOpen(true)}
+        title={hasUpdateBadge ? "الإعدادات (يتوفر تحديث جديد)" : "الإعدادات"}
+        aria-label="الإعدادات"
+      >
+        <Settings className="h-4 w-4" />
+        {hasUpdateBadge && (
+          <span
+            aria-hidden="true"
+            className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--surface)]"
+          />
+        )}
+      </Button>
+    </>
+  );
 
   return (
-    <>
-      {/* Clean Minimal Topbar (responsive for desktop & touch tablets) */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 sm:gap-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <Button
-            variant={sidebarOpen ? "accent" : "default"}
-            size="sm"
-            onClick={handleToggleSidebar}
-            title="الفهرس"
+    /* Main Full-Height 3-Pane RTL Workspace (No full-width topbar — controls split left & right) */
+    <main className="relative flex min-h-0 flex-1 overflow-hidden">
+      <div
+        onClick={() => {
+          setSidebarOpen(false, false);
+          setTafsirOpen(false, false);
+        }}
+        className={
+          isCompact && (sidebarOpen || tafsirOpen)
+            ? "absolute inset-0 z-30 bg-black/45 backdrop-blur-[1px] opacity-100 transition-opacity duration-200"
+            : "pointer-events-none absolute inset-0 z-30 bg-black/45 opacity-0 transition-opacity duration-200"
+        }
+      />
+
+      <Sidebar
+        hidden={!sidebarOpen}
+        overlay={isCompact}
+        onClose={() => setSidebarOpen(false, false)}
+        currentPage={pageNumber}
+        currentPageChapters={pageData?.info.chapter_numbers ?? []}
+        onGoToPage={goToPage}
+        searchInputRef={searchInputRef}
+        header={sidebarHeader}
+        footer={
+          <AudioPlayerBar
+            currentPage={pageNumber}
+            currentPageFirstChapter={firstCh?.number ?? 1}
+            currentPageFirstVerseId={pageData?.verses?.[0]?.verse_id ?? null}
+            onGoToPage={(p) => goToPage(p)}
+          />
+        }
+      />
+
+      <div className="relative flex min-h-0 min-w-0 flex-1">
+        {/* Top-Right Floating Pill (shown when Index Sidebar is closed) */}
+        {!sidebarOpen && (
+          <div
+            data-testid="floating-right-controls"
+            onPointerEnter={handleFloatingPointerEnter}
+            onPointerLeave={handleFloatingPointerLeave}
+            className={cn(
+              "absolute top-3 right-3 z-20 flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/92 p-1 shadow-md backdrop-blur-md transition-[opacity,transform] duration-200 ease-out",
+              hideFloating
+                ? "pointer-events-none -translate-y-2 opacity-0"
+                : "translate-y-0 opacity-100"
+            )}
           >
-            <Menu className="h-4 w-4" />
-            <span className="hidden sm:inline">الفهرس</span>
-          </Button>
-          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-            <span className="text-[1.3rem] font-extrabold leading-none text-[var(--accent)] sm:text-[1.4rem]">
-              آية
-            </span>
-            <div className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate text-[0.88rem] font-bold sm:text-[0.94rem]">
-                {headerSura}
-              </span>
-              <span className="truncate text-[0.72rem] text-[var(--text-muted)] sm:text-[0.76rem]">
-                {headerSub}
-              </span>
-            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1.5 px-2"
+              onClick={handleToggleSidebar}
+              title="الفهرس"
+            >
+              <Menu className="h-4 w-4" />
+              <span className="hidden sm:inline">الفهرس</span>
+            </Button>
+            <div className="h-4 w-px bg-[var(--border)]" aria-hidden="true" />
+            <PageSwitcher
+              pageInput={pageInput}
+              onPageInputChange={setPageInput}
+              onPrev={() => goToPage(pageNumber - step)}
+              onNext={() => goToPage(pageNumber + step)}
+              onSubmitPage={(p) => goToPage(p)}
+              onInputFocus={handleFloatingInputFocus}
+              onInputBlur={handleFloatingInputBlur}
+              showTotal={false}
+            />
           </div>
-        </div>
+        )}
 
-        {/* Center RTL Page Switcher */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Button
-            size="sm"
-            onClick={() => goToPage(pageNumber - step)}
-            title="الصفحة السابقة (سهم يمين أو سحب لليسار)"
-          >
-            <ChevronRight className="h-4 w-4" />
-            <span className="hidden md:inline">السابقة</span>
-          </Button>
-          <form
-            className="flex items-center gap-1.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const parsed = parseInt(pageInput.trim(), 10);
-              if (!Number.isNaN(parsed)) goToPage(parsed);
-            }}
-          >
-            <input
-              type="text"
-              inputMode="numeric"
-              value={pageInput}
-              onChange={(e) => setPageInput(e.target.value)}
-              className="h-8 w-12 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] text-center text-[0.9rem] font-bold focus:border-[var(--accent)] focus:outline-none sm:w-14"
-            />
-            <span className="hidden text-[0.82rem] text-[var(--text-muted)] sm:inline">
-              من 604
-            </span>
-          </form>
-          <Button
-            size="sm"
-            onClick={() => goToPage(pageNumber + step)}
-            title="الصفحة التالية (سهم يسار أو سحب لليمين)"
-          >
-            <span className="hidden md:inline">التالية</span>
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {/* Left Controls: Single/Double Page Toggle, Tafsir & Settings */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Button
-            variant={settings.dual_page ? "accent" : "default"}
-            size="sm"
-            onClick={() => updateSettings({ dual_page: !settings.dual_page })}
-            title="التبديل بين عرض صفحة واحدة أو صفحتين"
-          >
-            {settings.dual_page ? (
-              <Columns2 className="h-4 w-4" />
-            ) : (
-              <FileText className="h-4 w-4" />
+        {/* Top-Left Floating Pill (shown when Tafsir Panel is closed) */}
+        {!tafsirOpen && (
+          <div
+            data-testid="floating-left-controls"
+            onPointerEnter={handleFloatingPointerEnter}
+            onPointerLeave={handleFloatingPointerLeave}
+            className={cn(
+              "absolute top-3 left-3 z-20 flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)]/92 p-1 shadow-md backdrop-blur-md transition-[opacity,transform] duration-200 ease-out",
+              hideFloating
+                ? "pointer-events-none -translate-y-2 opacity-0"
+                : "translate-y-0 opacity-100"
             )}
-            <span className="hidden md:inline">
-              {settings.dual_page ? "صفحتان" : "صفحة"}
-            </span>
-          </Button>
-          <Button
-            variant={tafsirOpen ? "accent" : "default"}
-            size="sm"
-            onClick={handleToggleTafsir}
-            title="التفسير"
           >
-            <BookOpen className="h-4 w-4" />
-            <span className="hidden sm:inline">التفسير</span>
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => setSettingsOpen(true)}
-            title={hasUpdateBadge ? "الإعدادات (يتوفر تحديث جديد)" : "الإعدادات"}
-            className="relative"
-          >
-            <Settings className="h-4 w-4" />
-            <span className="hidden md:inline">الإعدادات</span>
-            {hasUpdateBadge && (
-              <span
-                aria-hidden="true"
-                className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[var(--accent)] ring-2 ring-[var(--surface)]"
-              />
-            )}
-          </Button>
-        </div>
-      </header>
-
-      {/* Main 3-Pane RTL Workspace (Animated transitions + compact overlays) */}
-      <main className="relative flex min-h-0 flex-1 overflow-hidden">
-        <div
-          onClick={() => {
-            setSidebarOpen(false, false);
-            setTafsirOpen(false, false);
-          }}
-          className={
-            isCompact && (sidebarOpen || tafsirOpen)
-              ? "absolute inset-0 z-30 bg-black/45 backdrop-blur-[1px] opacity-100 transition-opacity duration-200"
-              : "pointer-events-none absolute inset-0 z-30 bg-black/45 opacity-0 transition-opacity duration-200"
-          }
-        />
-
-        <Sidebar
-          hidden={!sidebarOpen}
-          overlay={isCompact}
-          onClose={() => setSidebarOpen(false, false)}
-          currentPage={pageNumber}
-          currentPageChapters={pageData?.info.chapter_numbers ?? []}
-          onGoToPage={goToPage}
-          searchInputRef={searchInputRef}
-          footer={
-            <AudioPlayerBar
-              currentPage={pageNumber}
-              currentPageFirstChapter={firstCh?.number ?? 1}
-              currentPageFirstVerseId={pageData?.verses?.[0]?.verse_id ?? null}
-              onGoToPage={(p) => goToPage(p)}
-            />
-          }
-        />
+            <Button
+              variant={settings.dual_page ? "accent" : "ghost"}
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => updateSettings({ dual_page: !settings.dual_page })}
+              title={
+                settings.dual_page
+                  ? "صفحتان — التبديل إلى صفحة واحدة"
+                  : "صفحة واحدة — التبديل إلى صفحتين"
+              }
+              aria-label="التبديل بين عرض صفحة واحدة أو صفحتين"
+            >
+              {settings.dual_page ? (
+                <Columns2 className="h-4 w-4" />
+              ) : (
+                <FileText className="h-4 w-4" />
+              )}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1.5 px-2"
+              onClick={handleToggleTafsir}
+              title="التفسير"
+            >
+              <BookOpen className="h-4 w-4" />
+              <span className="hidden sm:inline">التفسير</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative h-7 w-7"
+              onClick={() => setSettingsOpen(true)}
+              title={hasUpdateBadge ? "الإعدادات (يتوفر تحديث جديد)" : "الإعدادات"}
+              aria-label="الإعدادات"
+            >
+              <Settings className="h-4 w-4" />
+              {hasUpdateBadge && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--surface)]"
+                />
+              )}
+            </Button>
+          </div>
+        )}
 
         <MushafView
           pageNumber={pageNumber}
           onNextPage={() => goToPage(pageNumber + step)}
           onPrevPage={() => goToPage(pageNumber - step)}
+          onBackgroundClick={wakeFloatingControls}
         />
+      </div>
 
-        <TafsirPanel
-          currentPage={pageNumber}
-          open={tafsirOpen}
-          overlay={isCompact}
-          onClose={() => setTafsirOpen(false, !isCompact)}
-        />
-      </main>
-    </>
+      <TafsirPanel
+        currentPage={pageNumber}
+        open={tafsirOpen}
+        overlay={isCompact}
+        onClose={() => setTafsirOpen(false, !isCompact)}
+        headerActions={tafsirHeaderActions}
+      />
+    </main>
   );
 }
 

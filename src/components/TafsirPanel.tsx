@@ -21,6 +21,7 @@ interface TafsirPanelProps {
   open: boolean;
   overlay?: boolean;
   onClose: () => void;
+  headerActions?: React.ReactNode;
 }
 
 /**
@@ -119,6 +120,7 @@ export function TafsirPanel({
   open,
   overlay = false,
   onClose,
+  headerActions,
 }: TafsirPanelProps) {
   const books = useAyahStore((s) => s.books);
   const chapters = useAyahStore((s) => s.chapters);
@@ -244,19 +246,22 @@ export function TafsirPanel({
     >
       <div className="flex h-full w-[405px] max-w-[90vw] flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 pt-3 pb-2">
-          <h2 className="text-[1rem] font-bold text-[var(--accent)]">
+        <div className="flex items-center justify-between gap-2 px-4 pt-2.5 pb-2">
+          <h2 className="truncate text-[1rem] font-bold text-[var(--accent)]">
             التفسير والفوائد
           </h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={onClose}
-            title="إغلاق"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            {headerActions}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={onClose}
+              title="إغلاق"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
         {/* Multi-Tafsir Picker & Reorder Drawer */}

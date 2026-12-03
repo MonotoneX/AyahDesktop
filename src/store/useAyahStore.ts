@@ -73,6 +73,7 @@ interface AyahStoreState {
   tafsirOpen: boolean;
   preferredSidebarOpen: boolean;
   preferredTafsirOpen: boolean;
+  autoHideFloatingControls: boolean;
   settingsOpen: boolean;
   playbackConfigOpen: boolean;
   playUntilVerse: Verse | null;
@@ -102,6 +103,7 @@ interface AyahStoreState {
   setSidebarOpen: (open: boolean, remember?: boolean) => void;
   setTafsirOpen: (open: boolean, remember?: boolean) => void;
   restorePreferredSidebars: () => void;
+  setAutoHideFloatingControls: (enabled: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setPlaybackConfigOpen: (open: boolean) => void;
   setPlayUntilVerse: (verse: Verse | null) => void;
@@ -176,6 +178,7 @@ function writeBoolPref(key: string, value: boolean) {
 
 const initSidebarPref = readBoolPref("ayah_pref_sidebar", true);
 const initTafsirPref = readBoolPref("ayah_pref_tafsir", true);
+const initAutoHideFloatingPref = readBoolPref("ayah_pref_autohide_controls", true);
 
 export const useAyahStore = create<AyahStoreState>((set, get) => ({
   initialized: false,
@@ -195,6 +198,7 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   tafsirOpen: initTafsirPref,
   preferredSidebarOpen: initSidebarPref,
   preferredTafsirOpen: initTafsirPref,
+  autoHideFloatingControls: initAutoHideFloatingPref,
   settingsOpen: false,
   playbackConfigOpen: false,
   playUntilVerse: null,
@@ -286,6 +290,10 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
       sidebarOpen: s.preferredSidebarOpen,
       tafsirOpen: s.preferredTafsirOpen,
     })),
+  setAutoHideFloatingControls: (autoHideFloatingControls) => {
+    writeBoolPref("ayah_pref_autohide_controls", autoHideFloatingControls);
+    set({ autoHideFloatingControls });
+  },
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setPlaybackConfigOpen: (playbackConfigOpen) => set({ playbackConfigOpen }),
   setPlayUntilVerse: (playUntilVerse) => set({ playUntilVerse }),
