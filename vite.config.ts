@@ -20,6 +20,14 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    watch: {
+      ignored: [
+        "**/target/**",
+        "**/assets/quran-images/**",
+        "**/assets/qcf-fonts/**",
+        "**/decompiled/**",
+      ],
+    },
   },
   build: {
     outDir: "dist",

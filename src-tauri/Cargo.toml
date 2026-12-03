@@ -13,3 +13,4 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 ayah-desktop = { path = "../crates/ayah-desktop" }
 tauri = { version = "2", features = [] }
+tauri-plugin-mcp-bridge = "0.13"
