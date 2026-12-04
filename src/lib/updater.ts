@@ -59,14 +59,14 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
   loadCurrentVersion: async () => {
     if (get().currentVersion) return;
     if (!isTauriRuntime()) {
-      set({ currentVersion: "0.1.0" });
+      set({ currentVersion: "0.1.1" });
       return;
     }
     try {
       const version = await getVersion();
       set({ currentVersion: version });
     } catch {
-      set({ currentVersion: "0.1.0" });
+      set({ currentVersion: "0.1.1" });
     }
   },
 
