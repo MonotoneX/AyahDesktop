@@ -369,9 +369,25 @@ export function TafsirPanel({
         {/* Scrollable Body */}
         <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overflow-x-hidden px-4 py-3.5">
           {selectedVerse && (
-            <div className="text-[0.82rem] font-bold text-[var(--accent)]">
-              سورة {chapterName(selectedVerse.chapter_number)} • آية{" "}
-              {toAr(selectedVerse.verse_number)}
+            <div className="flex flex-col gap-1.5 border-b border-[var(--border)]/60 pb-3">
+              <div className="text-center text-[0.78rem] font-bold text-[var(--accent)]">
+                سورة {chapterName(selectedVerse.chapter_number)} • آية{" "}
+                {toAr(selectedVerse.verse_number)}
+              </div>
+              <p
+                dir="rtl"
+                style={{ fontSize: "calc(22px * var(--font-scale))" }}
+                className="font-quran select-text px-2 py-1 text-center leading-[1.9] text-[var(--text)]"
+              >
+                {selectedVerse.hafs_smart_text || (
+                  <>
+                    {selectedVerse.uthmanic_hafs_text}{" "}
+                    <span className="text-[0.75em] text-[var(--accent)]">
+                      ﴿{toAr(selectedVerse.verse_number)}﴾
+                    </span>
+                  </>
+                )}
+              </p>
             </div>
           )}
 
