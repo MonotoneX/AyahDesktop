@@ -145,10 +145,10 @@ Make sure `$HOME/.cargo/bin` is on `PATH`.
 ### Development & Verification
 ```bash
 # Run full desktop app with Vite HMR dev server
-npx tauri dev
+pnpm tauri dev
 
 # Frontend type-check + production bundle
-npm run build
+pnpm build
 
 # Rust workspace check & unit/integration tests (7 tests in ayah-core)
 cargo check --workspace
@@ -160,7 +160,7 @@ Debug builds (`#[cfg(debug_assertions)]` in `crates/ayah-desktop/src/lib.rs`) au
 
 ```bash
 # 1. Start the app in dev mode (or run Vite + target/debug/ayah-desktop-app)
-npx tauri dev
+pnpm tauri dev
 
 # 2. Connect a stateful automation session via the tauri-mcp CLI
 tauri-mcp driver-session start --host 127.0.0.1 --port 9223
@@ -181,7 +181,7 @@ tauri-mcp driver-session stop
 > **Headless Linux note (no X11/Wayland display):** If `DISPLAY` and `WAYLAND_DISPLAY` are unset and `Xvfb` is unavailable, you can still launch the debug binary and run DOM/JS/IPC/console tests via GTK's `broadwayd`:
 > ```bash
 > broadwayd :5 &
-> npm run dev &
+> pnpm dev &
 > GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 WEBKIT_DISABLE_DMABUF_RENDERER=1 ./target/debug/ayah-desktop-app &
 > ```
 > Note that `broadwayd` without a connected browser client reports an unset DPI to WebKitGTK (causing negative `devicePixelRatio` / collapsed CSS `100vw` in screenshots), so use `broadwayd` for DOM, accessibility, JS state, console, and IPC verification, and a real display (or `Xvfb`) for visual pixel screenshots.
@@ -189,19 +189,19 @@ tauri-mcp driver-session stop
 ### Build Self-Contained Linux AppImage
 > **Important on Ubuntu 24.04+ / 26.04+:** `NO_STRIP=true` is set in `build:linux` so `linuxdeploy`'s bundled `strip` does not fail on `.relr.dyn` sections.
 ```bash
-npm run build:linux
-# Equivalent: NO_STRIP=true npx tauri build --bundles appimage
+pnpm build:linux
+# Equivalent: NO_STRIP=true pnpm tauri build --bundles appimage
 # Output: target/release/bundle/appimage/Ayah_0.1.0_amd64.AppImage
 ```
 
 ### Cross-Compile Windows Installer (NSIS `.exe`) from Linux
 Requires `nsis`, `lld`, `llvm`, `clang` (`sudo apt-get install -y nsis lld llvm clang`), `rustup target add x86_64-pc-windows-msvc`, and `cargo install --locked cargo-xwin`:
 ```bash
-npm run build:windows
-# Equivalent: npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
+pnpm build:windows
+# Equivalent: pnpm tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
 # Output: target/x86_64-pc-windows-msvc/release/bundle/nsis/Ayah_0.1.0_x64-setup.exe
 ```
 
 ### Automated Signed Releases & In-App Updates
 - Publishing a GitHub Release triggers `.github/workflows/release.yml`, which downloads the coupled Quran assets from the `assets-v1` prerelease, builds signed artifacts for Linux (`x86_64`), Windows (`x86_64` NSIS), and macOS (`aarch64` & `x86_64`), and uploads them alongside `latest.json`.
-- Signing uses minisign (`npx tauri signer generate`) with `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` stored as GitHub Actions secrets, and the matching public key embedded in `src-tauri/tauri.conf.json`. Never commit `*.key` files.
+- Signing uses minisign (`pnpm tauri signer generate`) with `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` stored as GitHub Actions secrets, and the matching public key embedded in `src-tauri/tauri.conf.json`. Never commit `*.key` files.

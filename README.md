@@ -142,7 +142,7 @@ AyahDesktop/
 ## Development & Build
 
 ### Prerequisites
-- **Rust** (stable toolchain) & **Node.js 22+**
+- **Rust** (stable toolchain), **Node.js 22+**, & **pnpm**
 - On **Ubuntu / Debian Linux**, install Tauri v2 system dependencies (or enter `nix-shell`):
 
 ```bash
@@ -155,28 +155,28 @@ sudo apt install -y \
 
 ```bash
 # Install frontend dependencies
-npm install
+pnpm install
 
 # Launch desktop app with Vite HMR
-npx tauri dev
+pnpm tauri dev
 ```
 
 ### Build & Test
 
 ```bash
 # Type-check & build frontend bundle
-npm run build
+pnpm build
 
 # Run Rust workspace checks & integration tests
 cargo test --workspace
 
 # Build self-contained Linux AppImage (native host or ARM64)
-npm run build:linux
-npm run build:linux:arm64
+pnpm build:linux
+pnpm build:linux:arm64
 
 # Cross-compile Windows NSIS installers from Linux (requires cargo-xwin & nsis)
-npm run build:windows
-npm run build:windows:arm64
+pnpm build:windows
+pnpm build:windows:arm64
 ```
 
 ---

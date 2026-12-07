@@ -148,10 +148,10 @@ sudo apt install -y
 
 ```
 # تثبيت حزم الواجهة
-npm install
+pnpm install
 
 # تشغيل التطبيق في وضع التطوير مع التحديث الفوري
-npx tauri dev
+pnpm tauri dev
 ```
 
 <div dir="rtl">
@@ -162,18 +162,18 @@ npx tauri dev
 
 ```
 # فحص الأنواع وبناء حزمة الواجهة
-npm run build
+pnpm build
 
 # تشغيل اختبارات Rust
 cargo test --workspace
 
 # بناء حزمة Linux AppImage (للمعمارية الحالية أو ARM64)
-npm run build:linux
-npm run build:linux:arm64
+pnpm build:linux
+pnpm build:linux:arm64
 
 # بناء مثبّت Windows NSIS من Linux (يتطلب cargo-xwin و nsis)
-npm run build:windows
-npm run build:windows:arm64
+pnpm build:windows
+pnpm build:windows:arm64
 ```
 
 <div dir="rtl">
