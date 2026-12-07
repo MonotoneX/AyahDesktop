@@ -28,11 +28,10 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn init(local_audio_port: u16) -> Self {
+    pub fn init(audio_cache_dir: PathBuf, local_audio_port: u16) -> Self {
         let assets_dir = locate_assets_dir();
         let data_dir = user_data_dir();
         let books_dir = data_dir.join("books");
-        let audio_cache_dir = data_dir.join("audio");
         let _ = std::fs::create_dir_all(&audio_cache_dir);
         let user_db_path = data_dir.join("user.db");
 

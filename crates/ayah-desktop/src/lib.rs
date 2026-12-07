@@ -5,7 +5,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 
 use ayah_core::assets::{
-    mushaf_line_image_path, user_data_dir, FONT_HAFS_SMART, FONT_NOTO_SANS_ARABIC,
+    audio_cache_dir, mushaf_line_image_path, FONT_HAFS_SMART, FONT_NOTO_SANS_ARABIC,
     FONT_QURAN_NUMBERS, FONT_QURAN_TITLES,
 };
 use commands::AppState;
@@ -205,11 +205,10 @@ fn serve_ayah_asset(assets_dir: &Path, request: &Request<Vec<u8>>) -> Response<V
 }
 
 pub fn run(context: tauri::Context) {
-    let audio_cache_dir = user_data_dir().join("audio");
-    let _ = std::fs::create_dir_all(&audio_cache_dir);
-    let local_audio_port = start_local_audio_server(audio_cache_dir);
+    let audio_dir = audio_cache_dir();
+    let local_audio_port = start_local_audio_server(audio_dir.clone());
 
-    let app_state = AppState::init(local_audio_port);
+    let app_state = AppState::init(audio_dir, local_audio_port);
     let assets_dir = app_state.assets_dir.clone();
 
     let mut builder = tauri::Builder::default()

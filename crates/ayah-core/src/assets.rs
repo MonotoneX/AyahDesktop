@@ -91,10 +91,51 @@ pub fn user_data_dir() -> PathBuf {
     fallback
 }
 
+/// Returns the directory used to store downloaded MP3 audio files.
+///
+/// Honors the `AYAH_AUDIO_DIR` environment variable when set and non-empty;
+/// otherwise defaults to `<user_data_dir>/audio`.
+pub fn audio_cache_dir() -> PathBuf {
+    let dir = resolve_audio_cache_dir(std::env::var("AYAH_AUDIO_DIR").ok().as_deref());
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+fn resolve_audio_cache_dir(env_override: Option<&str>) -> PathBuf {
+    env_override
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| user_data_dir().join("audio"))
+}
+
 /// Path to a specific Mushaf line PNG (`assets/quran-images/{page}/{line_1_based}.png`).
 pub fn mushaf_line_image_path(assets_dir: &Path, page_number: i32, line_1_based: i32) -> PathBuf {
     assets_dir
         .join("quran-images")
         .join(page_number.to_string())
         .join(format!("{line_1_based}.png"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_audio_cache_dir_respects_env_override() {
+        assert_eq!(
+            resolve_audio_cache_dir(Some("/tmp/custom-ayah-audio")),
+            PathBuf::from("/tmp/custom-ayah-audio")
+        );
+        assert_eq!(
+            resolve_audio_cache_dir(Some("  /tmp/trimmed-audio  ")),
+            PathBuf::from("/tmp/trimmed-audio")
+        );
+        assert_eq!(resolve_audio_cache_dir(Some("")), user_data_dir().join("audio"));
+        assert_eq!(
+            resolve_audio_cache_dir(Some("   ")),
+            user_data_dir().join("audio")
+        );
+        assert_eq!(resolve_audio_cache_dir(None), user_data_dir().join("audio"));
+    }
 }
