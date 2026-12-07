@@ -24,6 +24,22 @@ export function formatQuarter(hizb: number, frac: number): string {
   return `الحزب ${hizb}`;
 }
 
+/** Compact quarter label for the Mushaf page footer using Western (0-9) numerals. */
+export function formatQuarterShort(hizb: number, frac: number): string {
+  if (frac === 1) return `1/4 الحزب ${hizb}`;
+  if (frac === 2) return `1/2 الحزب ${hizb}`;
+  if (frac === 3) return `3/4 الحزب ${hizb}`;
+  return `الحزب ${hizb}`;
+}
+
+/** Maps hizb_fraction (0..3) to the 4 bookmark/separator colors. */
+export const QUARTER_FRACTION_COLORS: Record<number, string> = {
+  1: "#2e9e62", // 1/4 (first quarter) — green
+  2: "#0085cc", // 1/2 (second quarter) — blue
+  3: "#d99b26", // 3/4 (third quarter) — amber
+  0: "#d64545", // full Hizb — red
+};
+
 export function normalizeArabic(s: string): string {
   return (s || "")
     .replace(/[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u200E\u200F]/g, "")

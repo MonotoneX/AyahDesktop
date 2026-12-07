@@ -1,0 +1,1992 @@
+{
+  "5": {
+    "quarterId": 1,
+    "hizbNumber": 1,
+    "hizbFraction": 1,
+    "line": 3,
+    "left": 0.106944,
+    "top": 0.469828,
+    "right": 0.131944,
+    "bottom": 0.62069
+  },
+  "7": {
+    "quarterId": 2,
+    "hizbNumber": 1,
+    "hizbFraction": 2,
+    "line": 8,
+    "left": 0.438194,
+    "top": 0.508621,
+    "right": 0.463889,
+    "bottom": 0.659483
+  },
+  "9": {
+    "quarterId": 3,
+    "hizbNumber": 1,
+    "hizbFraction": 3,
+    "line": 4,
+    "left": 0.233333,
+    "top": 0.487069,
+    "right": 0.259028,
+    "bottom": 0.637931
+  },
+  "11": {
+    "quarterId": 4,
+    "hizbNumber": 2,
+    "hizbFraction": 0,
+    "line": 10,
+    "left": 0.949306,
+    "top": 0.530172,
+    "right": 0.974306,
+    "bottom": 0.681034
+  },
+  "14": {
+    "quarterId": 5,
+    "hizbNumber": 2,
+    "hizbFraction": 1,
+    "line": 9,
+    "left": 0.703472,
+    "top": 0.478448,
+    "right": 0.728472,
+    "bottom": 0.62931
+  },
+  "17": {
+    "quarterId": 6,
+    "hizbNumber": 2,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.943056,
+    "top": 0.439655,
+    "right": 0.968056,
+    "bottom": 0.590517
+  },
+  "19": {
+    "quarterId": 7,
+    "hizbNumber": 2,
+    "hizbFraction": 3,
+    "line": 7,
+    "left": 0.514583,
+    "top": 0.543103,
+    "right": 0.539583,
+    "bottom": 0.693966
+  },
+  "22": {
+    "quarterId": 8,
+    "hizbNumber": 3,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.947917,
+    "top": 0.452586,
+    "right": 0.972917,
+    "bottom": 0.607759
+  },
+  "24": {
+    "quarterId": 9,
+    "hizbNumber": 3,
+    "hizbFraction": 1,
+    "line": 5,
+    "left": 0.577778,
+    "top": 0.491379,
+    "right": 0.603472,
+    "bottom": 0.642241
+  },
+  "27": {
+    "quarterId": 10,
+    "hizbNumber": 3,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.949306,
+    "top": 0.435345,
+    "right": 0.974306,
+    "bottom": 0.590517
+  },
+  "29": {
+    "quarterId": 11,
+    "hizbNumber": 3,
+    "hizbFraction": 3,
+    "line": 10,
+    "left": 0.94375,
+    "top": 0.521552,
+    "right": 0.96875,
+    "bottom": 0.672414
+  },
+  "32": {
+    "quarterId": 12,
+    "hizbNumber": 4,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.942361,
+    "top": 0.418103,
+    "right": 0.967361,
+    "bottom": 0.573276
+  },
+  "34": {
+    "quarterId": 13,
+    "hizbNumber": 4,
+    "hizbFraction": 1,
+    "line": 11,
+    "left": 0.520139,
+    "top": 0.530172,
+    "right": 0.545139,
+    "bottom": 0.681034
+  },
+  "37": {
+    "quarterId": 14,
+    "hizbNumber": 4,
+    "hizbFraction": 2,
+    "line": 8,
+    "left": 0.557639,
+    "top": 0.512931,
+    "right": 0.582639,
+    "bottom": 0.668103
+  },
+  "39": {
+    "quarterId": 15,
+    "hizbNumber": 4,
+    "hizbFraction": 3,
+    "line": 8,
+    "left": 0.163194,
+    "top": 0.491379,
+    "right": 0.188194,
+    "bottom": 0.646552
+  },
+  "42": {
+    "quarterId": 16,
+    "hizbNumber": 5,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.949306,
+    "top": 0.443966,
+    "right": 0.974306,
+    "bottom": 0.599138
+  },
+  "44": {
+    "quarterId": 17,
+    "hizbNumber": 5,
+    "hizbFraction": 1,
+    "line": 9,
+    "left": 0.765278,
+    "top": 0.487069,
+    "right": 0.790278,
+    "bottom": 0.637931
+  },
+  "46": {
+    "quarterId": 18,
+    "hizbNumber": 5,
+    "hizbFraction": 2,
+    "line": 4,
+    "left": 0.125694,
+    "top": 0.469828,
+    "right": 0.150694,
+    "bottom": 0.625
+  },
+  "49": {
+    "quarterId": 19,
+    "hizbNumber": 5,
+    "hizbFraction": 3,
+    "line": 0,
+    "left": 0.943056,
+    "top": 0.474138,
+    "right": 0.968056,
+    "bottom": 0.62931
+  },
+  "51": {
+    "quarterId": 20,
+    "hizbNumber": 6,
+    "hizbFraction": 0,
+    "line": 11,
+    "left": 0.089583,
+    "top": 0.50431,
+    "right": 0.114583,
+    "bottom": 0.655172
+  },
+  "54": {
+    "quarterId": 21,
+    "hizbNumber": 6,
+    "hizbFraction": 1,
+    "line": 5,
+    "left": 0.679861,
+    "top": 0.435345,
+    "right": 0.704861,
+    "bottom": 0.590517
+  },
+  "56": {
+    "quarterId": 22,
+    "hizbNumber": 6,
+    "hizbFraction": 2,
+    "line": 12,
+    "left": 0.501389,
+    "top": 0.487069,
+    "right": 0.526389,
+    "bottom": 0.637931
+  },
+  "59": {
+    "quarterId": 23,
+    "hizbNumber": 6,
+    "hizbFraction": 3,
+    "line": 7,
+    "left": 0.752083,
+    "top": 0.491379,
+    "right": 0.777083,
+    "bottom": 0.642241
+  },
+  "62": {
+    "quarterId": 24,
+    "hizbNumber": 7,
+    "hizbFraction": 0,
+    "line": 1,
+    "left": 0.581944,
+    "top": 0.448276,
+    "right": 0.606944,
+    "bottom": 0.603448
+  },
+  "64": {
+    "quarterId": 25,
+    "hizbNumber": 7,
+    "hizbFraction": 1,
+    "line": 9,
+    "left": 0.143056,
+    "top": 0.474138,
+    "right": 0.16875,
+    "bottom": 0.625
+  },
+  "67": {
+    "quarterId": 26,
+    "hizbNumber": 7,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.94375,
+    "top": 0.443966,
+    "right": 0.96875,
+    "bottom": 0.594828
+  },
+  "69": {
+    "quarterId": 27,
+    "hizbNumber": 7,
+    "hizbFraction": 3,
+    "line": 11,
+    "left": 0.939583,
+    "top": 0.49569,
+    "right": 0.964583,
+    "bottom": 0.646552
+  },
+  "72": {
+    "quarterId": 28,
+    "hizbNumber": 8,
+    "hizbFraction": 0,
+    "line": 9,
+    "left": 0.215972,
+    "top": 0.521552,
+    "right": 0.240972,
+    "bottom": 0.672414
+  },
+  "74": {
+    "quarterId": 29,
+    "hizbNumber": 8,
+    "hizbFraction": 1,
+    "line": 11,
+    "left": 0.295833,
+    "top": 0.534483,
+    "right": 0.320833,
+    "bottom": 0.685345
+  },
+  "79": {
+    "quarterId": 31,
+    "hizbNumber": 8,
+    "hizbFraction": 3,
+    "line": 0,
+    "left": 0.940972,
+    "top": 0.456897,
+    "right": 0.965972,
+    "bottom": 0.607759
+  },
+  "82": {
+    "quarterId": 32,
+    "hizbNumber": 9,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.943056,
+    "top": 0.456897,
+    "right": 0.968056,
+    "bottom": 0.607759
+  },
+  "84": {
+    "quarterId": 33,
+    "hizbNumber": 9,
+    "hizbFraction": 1,
+    "line": 8,
+    "left": 0.759722,
+    "top": 0.469828,
+    "right": 0.784722,
+    "bottom": 0.62069
+  },
+  "87": {
+    "quarterId": 34,
+    "hizbNumber": 9,
+    "hizbFraction": 2,
+    "line": 9,
+    "left": 0.284722,
+    "top": 0.478448,
+    "right": 0.309722,
+    "bottom": 0.62931
+  },
+  "89": {
+    "quarterId": 35,
+    "hizbNumber": 9,
+    "hizbFraction": 3,
+    "line": 12,
+    "left": 0.564583,
+    "top": 0.512931,
+    "right": 0.589583,
+    "bottom": 0.663793
+  },
+  "92": {
+    "quarterId": 36,
+    "hizbNumber": 10,
+    "hizbFraction": 0,
+    "line": 1,
+    "left": 0.442361,
+    "top": 0.452586,
+    "right": 0.467361,
+    "bottom": 0.603448
+  },
+  "94": {
+    "quarterId": 37,
+    "hizbNumber": 10,
+    "hizbFraction": 1,
+    "line": 9,
+    "left": 0.099306,
+    "top": 0.49569,
+    "right": 0.124306,
+    "bottom": 0.646552
+  },
+  "97": {
+    "quarterId": 38,
+    "hizbNumber": 10,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.945139,
+    "top": 0.461207,
+    "right": 0.970139,
+    "bottom": 0.612069
+  },
+  "100": {
+    "quarterId": 39,
+    "hizbNumber": 10,
+    "hizbFraction": 3,
+    "line": 0,
+    "left": 0.946528,
+    "top": 0.435345,
+    "right": 0.971528,
+    "bottom": 0.586207
+  },
+  "102": {
+    "quarterId": 40,
+    "hizbNumber": 11,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.945139,
+    "top": 0.448276,
+    "right": 0.970833,
+    "bottom": 0.603448
+  },
+  "104": {
+    "quarterId": 41,
+    "hizbNumber": 11,
+    "hizbFraction": 1,
+    "line": 0,
+    "left": 0.945139,
+    "top": 0.465517,
+    "right": 0.970833,
+    "bottom": 0.62069
+  },
+  "109": {
+    "quarterId": 43,
+    "hizbNumber": 11,
+    "hizbFraction": 3,
+    "line": 4,
+    "left": 0.660417,
+    "top": 0.465517,
+    "right": 0.685417,
+    "bottom": 0.62069
+  },
+  "112": {
+    "quarterId": 44,
+    "hizbNumber": 12,
+    "hizbFraction": 0,
+    "line": 5,
+    "left": 0.945833,
+    "top": 0.474138,
+    "right": 0.970833,
+    "bottom": 0.62931
+  },
+  "114": {
+    "quarterId": 45,
+    "hizbNumber": 12,
+    "hizbFraction": 1,
+    "line": 6,
+    "left": 0.156944,
+    "top": 0.456897,
+    "right": 0.181944,
+    "bottom": 0.612069
+  },
+  "117": {
+    "quarterId": 46,
+    "hizbNumber": 12,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.950694,
+    "top": 0.456897,
+    "right": 0.975694,
+    "bottom": 0.607759
+  },
+  "119": {
+    "quarterId": 47,
+    "hizbNumber": 12,
+    "hizbFraction": 3,
+    "line": 4,
+    "left": 0.279167,
+    "top": 0.456897,
+    "right": 0.304167,
+    "bottom": 0.607759
+  },
+  "121": {
+    "quarterId": 48,
+    "hizbNumber": 13,
+    "hizbFraction": 0,
+    "line": 8,
+    "left": 0.545833,
+    "top": 0.448276,
+    "right": 0.570833,
+    "bottom": 0.599138
+  },
+  "124": {
+    "quarterId": 49,
+    "hizbNumber": 13,
+    "hizbFraction": 1,
+    "line": 2,
+    "left": 0.653472,
+    "top": 0.465517,
+    "right": 0.678472,
+    "bottom": 0.616379
+  },
+  "126": {
+    "quarterId": 50,
+    "hizbNumber": 13,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.945139,
+    "top": 0.478448,
+    "right": 0.970139,
+    "bottom": 0.62931
+  },
+  "129": {
+    "quarterId": 51,
+    "hizbNumber": 13,
+    "hizbFraction": 3,
+    "line": 6,
+    "left": 0.107639,
+    "top": 0.487069,
+    "right": 0.132639,
+    "bottom": 0.642241
+  },
+  "132": {
+    "quarterId": 52,
+    "hizbNumber": 14,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.947222,
+    "top": 0.452586,
+    "right": 0.972222,
+    "bottom": 0.607759
+  },
+  "134": {
+    "quarterId": 53,
+    "hizbNumber": 14,
+    "hizbFraction": 1,
+    "line": 11,
+    "left": 0.186806,
+    "top": 0.49569,
+    "right": 0.211806,
+    "bottom": 0.650862
+  },
+  "137": {
+    "quarterId": 54,
+    "hizbNumber": 14,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.947222,
+    "top": 0.456897,
+    "right": 0.972222,
+    "bottom": 0.607759
+  },
+  "140": {
+    "quarterId": 55,
+    "hizbNumber": 14,
+    "hizbFraction": 3,
+    "line": 0,
+    "left": 0.945833,
+    "top": 0.435345,
+    "right": 0.971528,
+    "bottom": 0.590517
+  },
+  "142": {
+    "quarterId": 56,
+    "hizbNumber": 15,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.944444,
+    "top": 0.469828,
+    "right": 0.969444,
+    "bottom": 0.62069
+  },
+  "144": {
+    "quarterId": 57,
+    "hizbNumber": 15,
+    "hizbFraction": 1,
+    "line": 4,
+    "left": 0.394444,
+    "top": 0.461207,
+    "right": 0.420139,
+    "bottom": 0.612069
+  },
+  "146": {
+    "quarterId": 58,
+    "hizbNumber": 15,
+    "hizbFraction": 2,
+    "line": 8,
+    "left": 0.460417,
+    "top": 0.49569,
+    "right": 0.485417,
+    "bottom": 0.646552
+  },
+  "148": {
+    "quarterId": 59,
+    "hizbNumber": 15,
+    "hizbFraction": 3,
+    "line": 9,
+    "left": 0.08125,
+    "top": 0.474138,
+    "right": 0.10625,
+    "bottom": 0.62931
+  },
+  "154": {
+    "quarterId": 61,
+    "hizbNumber": 16,
+    "hizbFraction": 1,
+    "line": 0,
+    "left": 0.947917,
+    "top": 0.443966,
+    "right": 0.973611,
+    "bottom": 0.599138
+  },
+  "156": {
+    "quarterId": 62,
+    "hizbNumber": 16,
+    "hizbFraction": 2,
+    "line": 6,
+    "left": 0.948611,
+    "top": 0.5,
+    "right": 0.973611,
+    "bottom": 0.650862
+  },
+  "158": {
+    "quarterId": 63,
+    "hizbNumber": 16,
+    "hizbFraction": 3,
+    "line": 10,
+    "left": 0.110417,
+    "top": 0.465517,
+    "right": 0.136111,
+    "bottom": 0.62069
+  },
+  "162": {
+    "quarterId": 64,
+    "hizbNumber": 17,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.947222,
+    "top": 0.491379,
+    "right": 0.972222,
+    "bottom": 0.646552
+  },
+  "164": {
+    "quarterId": 65,
+    "hizbNumber": 17,
+    "hizbFraction": 1,
+    "line": 12,
+    "left": 0.948611,
+    "top": 0.525862,
+    "right": 0.973611,
+    "bottom": 0.676724
+  },
+  "167": {
+    "quarterId": 66,
+    "hizbNumber": 17,
+    "hizbFraction": 2,
+    "line": 7,
+    "left": 0.554167,
+    "top": 0.478448,
+    "right": 0.579167,
+    "bottom": 0.62931
+  },
+  "170": {
+    "quarterId": 67,
+    "hizbNumber": 17,
+    "hizbFraction": 3,
+    "line": 0,
+    "left": 0.942361,
+    "top": 0.456897,
+    "right": 0.967361,
+    "bottom": 0.607759
+  },
+  "173": {
+    "quarterId": 68,
+    "hizbNumber": 18,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.947917,
+    "top": 0.469828,
+    "right": 0.972917,
+    "bottom": 0.62069
+  },
+  "175": {
+    "quarterId": 69,
+    "hizbNumber": 18,
+    "hizbFraction": 1,
+    "line": 2,
+    "left": 0.302083,
+    "top": 0.461207,
+    "right": 0.327083,
+    "bottom": 0.616379
+  },
+  "179": {
+    "quarterId": 71,
+    "hizbNumber": 18,
+    "hizbFraction": 3,
+    "line": 8,
+    "left": 0.7,
+    "top": 0.482759,
+    "right": 0.725,
+    "bottom": 0.637931
+  },
+  "182": {
+    "quarterId": 72,
+    "hizbNumber": 19,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.943056,
+    "top": 0.461207,
+    "right": 0.968056,
+    "bottom": 0.612069
+  },
+  "184": {
+    "quarterId": 73,
+    "hizbNumber": 19,
+    "hizbFraction": 1,
+    "line": 13,
+    "left": 0.300694,
+    "top": 0.512931,
+    "right": 0.325694,
+    "bottom": 0.663793
+  },
+  "189": {
+    "quarterId": 75,
+    "hizbNumber": 19,
+    "hizbFraction": 3,
+    "line": 10,
+    "left": 0.711111,
+    "top": 0.530172,
+    "right": 0.736111,
+    "bottom": 0.681034
+  },
+  "192": {
+    "quarterId": 76,
+    "hizbNumber": 20,
+    "hizbFraction": 0,
+    "line": 3,
+    "left": 0.290972,
+    "top": 0.448276,
+    "right": 0.315972,
+    "bottom": 0.603448
+  },
+  "194": {
+    "quarterId": 77,
+    "hizbNumber": 20,
+    "hizbFraction": 1,
+    "line": 10,
+    "left": 0.093056,
+    "top": 0.5,
+    "right": 0.118056,
+    "bottom": 0.650862
+  },
+  "196": {
+    "quarterId": 78,
+    "hizbNumber": 20,
+    "hizbFraction": 2,
+    "line": 8,
+    "left": 0.594444,
+    "top": 0.525862,
+    "right": 0.619444,
+    "bottom": 0.681034
+  },
+  "199": {
+    "quarterId": 79,
+    "hizbNumber": 20,
+    "hizbFraction": 3,
+    "line": 6,
+    "left": 0.581944,
+    "top": 0.487069,
+    "right": 0.606944,
+    "bottom": 0.637931
+  },
+  "201": {
+    "quarterId": 80,
+    "hizbNumber": 21,
+    "hizbFraction": 0,
+    "line": 12,
+    "left": 0.366667,
+    "top": 0.508621,
+    "right": 0.392361,
+    "bottom": 0.659483
+  },
+  "204": {
+    "quarterId": 81,
+    "hizbNumber": 21,
+    "hizbFraction": 1,
+    "line": 10,
+    "left": 0.945139,
+    "top": 0.491379,
+    "right": 0.970139,
+    "bottom": 0.646552
+  },
+  "206": {
+    "quarterId": 82,
+    "hizbNumber": 21,
+    "hizbFraction": 2,
+    "line": 12,
+    "left": 0.704861,
+    "top": 0.517241,
+    "right": 0.729861,
+    "bottom": 0.668103
+  },
+  "209": {
+    "quarterId": 83,
+    "hizbNumber": 21,
+    "hizbFraction": 3,
+    "line": 6,
+    "left": 0.544444,
+    "top": 0.49569,
+    "right": 0.569444,
+    "bottom": 0.646552
+  },
+  "212": {
+    "quarterId": 84,
+    "hizbNumber": 22,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.951389,
+    "top": 0.478448,
+    "right": 0.976389,
+    "bottom": 0.62931
+  },
+  "214": {
+    "quarterId": 85,
+    "hizbNumber": 22,
+    "hizbFraction": 1,
+    "line": 13,
+    "left": 0.292361,
+    "top": 0.525862,
+    "right": 0.317361,
+    "bottom": 0.681034
+  },
+  "217": {
+    "quarterId": 86,
+    "hizbNumber": 22,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.945833,
+    "top": 0.456897,
+    "right": 0.970833,
+    "bottom": 0.607759
+  },
+  "219": {
+    "quarterId": 87,
+    "hizbNumber": 22,
+    "hizbFraction": 3,
+    "line": 1,
+    "left": 0.609722,
+    "top": 0.482759,
+    "right": 0.634722,
+    "bottom": 0.637931
+  },
+  "222": {
+    "quarterId": 88,
+    "hizbNumber": 23,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.945833,
+    "top": 0.461207,
+    "right": 0.970833,
+    "bottom": 0.612069
+  },
+  "224": {
+    "quarterId": 89,
+    "hizbNumber": 23,
+    "hizbFraction": 1,
+    "line": 6,
+    "left": 0.60625,
+    "top": 0.474138,
+    "right": 0.63125,
+    "bottom": 0.62931
+  },
+  "226": {
+    "quarterId": 90,
+    "hizbNumber": 23,
+    "hizbFraction": 2,
+    "line": 5,
+    "left": 0.290972,
+    "top": 0.49569,
+    "right": 0.315972,
+    "bottom": 0.650862
+  },
+  "228": {
+    "quarterId": 91,
+    "hizbNumber": 23,
+    "hizbFraction": 3,
+    "line": 10,
+    "left": 0.595139,
+    "top": 0.517241,
+    "right": 0.620139,
+    "bottom": 0.668103
+  },
+  "231": {
+    "quarterId": 92,
+    "hizbNumber": 24,
+    "hizbFraction": 0,
+    "line": 2,
+    "left": 0.404861,
+    "top": 0.482759,
+    "right": 0.429861,
+    "bottom": 0.633621
+  },
+  "233": {
+    "quarterId": 93,
+    "hizbNumber": 24,
+    "hizbFraction": 1,
+    "line": 13,
+    "left": 0.944444,
+    "top": 0.534483,
+    "right": 0.969444,
+    "bottom": 0.689655
+  },
+  "236": {
+    "quarterId": 94,
+    "hizbNumber": 24,
+    "hizbFraction": 2,
+    "line": 4,
+    "left": 0.3875,
+    "top": 0.517241,
+    "right": 0.4125,
+    "bottom": 0.672414
+  },
+  "238": {
+    "quarterId": 95,
+    "hizbNumber": 24,
+    "hizbFraction": 3,
+    "line": 13,
+    "left": 0.945833,
+    "top": 0.525862,
+    "right": 0.970833,
+    "bottom": 0.676724
+  },
+  "242": {
+    "quarterId": 96,
+    "hizbNumber": 25,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.945833,
+    "top": 0.487069,
+    "right": 0.970833,
+    "bottom": 0.642241
+  },
+  "244": {
+    "quarterId": 97,
+    "hizbNumber": 25,
+    "hizbFraction": 1,
+    "line": 10,
+    "left": 0.395139,
+    "top": 0.517241,
+    "right": 0.420139,
+    "bottom": 0.672414
+  },
+  "247": {
+    "quarterId": 98,
+    "hizbNumber": 25,
+    "hizbFraction": 2,
+    "line": 9,
+    "left": 0.10625,
+    "top": 0.538793,
+    "right": 0.13125,
+    "bottom": 0.689655
+  },
+  "249": {
+    "quarterId": 99,
+    "hizbNumber": 25,
+    "hizbFraction": 3,
+    "line": 11,
+    "left": 0.211111,
+    "top": 0.525862,
+    "right": 0.236111,
+    "bottom": 0.681034
+  },
+  "252": {
+    "quarterId": 100,
+    "hizbNumber": 26,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.945139,
+    "top": 0.465517,
+    "right": 0.970833,
+    "bottom": 0.62069
+  },
+  "254": {
+    "quarterId": 101,
+    "hizbNumber": 26,
+    "hizbFraction": 1,
+    "line": 0,
+    "left": 0.944444,
+    "top": 0.456897,
+    "right": 0.970139,
+    "bottom": 0.612069
+  },
+  "256": {
+    "quarterId": 102,
+    "hizbNumber": 26,
+    "hizbFraction": 2,
+    "line": 11,
+    "left": 0.941667,
+    "top": 0.482759,
+    "right": 0.966667,
+    "bottom": 0.633621
+  },
+  "259": {
+    "quarterId": 103,
+    "hizbNumber": 26,
+    "hizbFraction": 3,
+    "line": 5,
+    "left": 0.743056,
+    "top": 0.512931,
+    "right": 0.768056,
+    "bottom": 0.668103
+  },
+  "264": {
+    "quarterId": 105,
+    "hizbNumber": 27,
+    "hizbFraction": 1,
+    "line": 13,
+    "left": 0.944444,
+    "top": 0.517241,
+    "right": 0.970139,
+    "bottom": 0.668103
+  },
+  "270": {
+    "quarterId": 107,
+    "hizbNumber": 27,
+    "hizbFraction": 3,
+    "line": 5,
+    "left": 0.128472,
+    "top": 0.482759,
+    "right": 0.153472,
+    "bottom": 0.637931
+  },
+  "272": {
+    "quarterId": 108,
+    "hizbNumber": 28,
+    "hizbFraction": 0,
+    "line": 10,
+    "left": 0.523611,
+    "top": 0.512931,
+    "right": 0.548611,
+    "bottom": 0.663793
+  },
+  "275": {
+    "quarterId": 109,
+    "hizbNumber": 28,
+    "hizbFraction": 1,
+    "line": 2,
+    "left": 0.416667,
+    "top": 0.448276,
+    "right": 0.441667,
+    "bottom": 0.603448
+  },
+  "277": {
+    "quarterId": 110,
+    "hizbNumber": 28,
+    "hizbFraction": 2,
+    "line": 4,
+    "left": 0.176389,
+    "top": 0.487069,
+    "right": 0.201389,
+    "bottom": 0.642241
+  },
+  "280": {
+    "quarterId": 111,
+    "hizbNumber": 28,
+    "hizbFraction": 3,
+    "line": 0,
+    "left": 0.942361,
+    "top": 0.456897,
+    "right": 0.968056,
+    "bottom": 0.607759
+  },
+  "284": {
+    "quarterId": 113,
+    "hizbNumber": 29,
+    "hizbFraction": 1,
+    "line": 7,
+    "left": 0.777083,
+    "top": 0.49569,
+    "right": 0.802083,
+    "bottom": 0.646552
+  },
+  "287": {
+    "quarterId": 114,
+    "hizbNumber": 29,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.943056,
+    "top": 0.461207,
+    "right": 0.96875,
+    "bottom": 0.612069
+  },
+  "289": {
+    "quarterId": 115,
+    "hizbNumber": 29,
+    "hizbFraction": 3,
+    "line": 5,
+    "left": 0.348611,
+    "top": 0.517241,
+    "right": 0.374306,
+    "bottom": 0.668103
+  },
+  "292": {
+    "quarterId": 116,
+    "hizbNumber": 30,
+    "hizbFraction": 0,
+    "line": 4,
+    "left": 0.297917,
+    "top": 0.487069,
+    "right": 0.322917,
+    "bottom": 0.642241
+  },
+  "295": {
+    "quarterId": 117,
+    "hizbNumber": 30,
+    "hizbFraction": 1,
+    "line": 2,
+    "left": 0.944444,
+    "top": 0.469828,
+    "right": 0.969444,
+    "bottom": 0.62069
+  },
+  "297": {
+    "quarterId": 118,
+    "hizbNumber": 30,
+    "hizbFraction": 2,
+    "line": 10,
+    "left": 0.172917,
+    "top": 0.50431,
+    "right": 0.197917,
+    "bottom": 0.659483
+  },
+  "299": {
+    "quarterId": 119,
+    "hizbNumber": 30,
+    "hizbFraction": 3,
+    "line": 10,
+    "left": 0.595139,
+    "top": 0.491379,
+    "right": 0.620139,
+    "bottom": 0.642241
+  },
+  "302": {
+    "quarterId": 120,
+    "hizbNumber": 31,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.947222,
+    "top": 0.491379,
+    "right": 0.971528,
+    "bottom": 0.642241
+  },
+  "304": {
+    "quarterId": 121,
+    "hizbNumber": 31,
+    "hizbFraction": 1,
+    "line": 1,
+    "left": 0.820833,
+    "top": 0.491379,
+    "right": 0.845833,
+    "bottom": 0.642241
+  },
+  "306": {
+    "quarterId": 122,
+    "hizbNumber": 31,
+    "hizbFraction": 2,
+    "line": 10,
+    "left": 0.441667,
+    "top": 0.49569,
+    "right": 0.466667,
+    "bottom": 0.646552
+  },
+  "309": {
+    "quarterId": 123,
+    "hizbNumber": 31,
+    "hizbFraction": 3,
+    "line": 7,
+    "left": 0.334028,
+    "top": 0.50431,
+    "right": 0.359028,
+    "bottom": 0.655172
+  },
+  "315": {
+    "quarterId": 125,
+    "hizbNumber": 32,
+    "hizbFraction": 1,
+    "line": 3,
+    "left": 0.131944,
+    "top": 0.474138,
+    "right": 0.156944,
+    "bottom": 0.62931
+  },
+  "317": {
+    "quarterId": 126,
+    "hizbNumber": 32,
+    "hizbFraction": 2,
+    "line": 7,
+    "left": 0.329861,
+    "top": 0.49569,
+    "right": 0.354861,
+    "bottom": 0.646552
+  },
+  "319": {
+    "quarterId": 127,
+    "hizbNumber": 32,
+    "hizbFraction": 3,
+    "line": 11,
+    "left": 0.802778,
+    "top": 0.521552,
+    "right": 0.827778,
+    "bottom": 0.672414
+  },
+  "324": {
+    "quarterId": 129,
+    "hizbNumber": 33,
+    "hizbFraction": 1,
+    "line": 5,
+    "left": 0.944444,
+    "top": 0.487069,
+    "right": 0.969444,
+    "bottom": 0.642241
+  },
+  "326": {
+    "quarterId": 130,
+    "hizbNumber": 33,
+    "hizbFraction": 2,
+    "line": 8,
+    "left": 0.725,
+    "top": 0.525862,
+    "right": 0.75,
+    "bottom": 0.676724
+  },
+  "329": {
+    "quarterId": 131,
+    "hizbNumber": 33,
+    "hizbFraction": 3,
+    "line": 1,
+    "left": 0.382639,
+    "top": 0.465517,
+    "right": 0.408333,
+    "bottom": 0.616379
+  },
+  "334": {
+    "quarterId": 133,
+    "hizbNumber": 34,
+    "hizbFraction": 1,
+    "line": 7,
+    "left": 0.31875,
+    "top": 0.487069,
+    "right": 0.34375,
+    "bottom": 0.642241
+  },
+  "336": {
+    "quarterId": 134,
+    "hizbNumber": 34,
+    "hizbFraction": 2,
+    "line": 13,
+    "left": 0.2375,
+    "top": 0.534483,
+    "right": 0.2625,
+    "bottom": 0.685345
+  },
+  "339": {
+    "quarterId": 135,
+    "hizbNumber": 34,
+    "hizbFraction": 3,
+    "line": 6,
+    "left": 0.525,
+    "top": 0.474138,
+    "right": 0.55,
+    "bottom": 0.62931
+  },
+  "344": {
+    "quarterId": 137,
+    "hizbNumber": 35,
+    "hizbFraction": 1,
+    "line": 9,
+    "left": 0.946528,
+    "top": 0.530172,
+    "right": 0.971528,
+    "bottom": 0.685345
+  },
+  "347": {
+    "quarterId": 138,
+    "hizbNumber": 35,
+    "hizbFraction": 2,
+    "line": 0,
+    "left": 0.950694,
+    "top": 0.491379,
+    "right": 0.976389,
+    "bottom": 0.642241
+  },
+  "352": {
+    "quarterId": 140,
+    "hizbNumber": 36,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.944444,
+    "top": 0.469828,
+    "right": 0.970139,
+    "bottom": 0.625
+  },
+  "354": {
+    "quarterId": 141,
+    "hizbNumber": 36,
+    "hizbFraction": 1,
+    "line": 8,
+    "left": 0.440972,
+    "top": 0.478448,
+    "right": 0.465972,
+    "bottom": 0.633621
+  },
+  "356": {
+    "quarterId": 142,
+    "hizbNumber": 36,
+    "hizbFraction": 2,
+    "line": 13,
+    "left": 0.947222,
+    "top": 0.525862,
+    "right": 0.972222,
+    "bottom": 0.681034
+  },
+  "362": {
+    "quarterId": 144,
+    "hizbNumber": 37,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.947222,
+    "top": 0.5,
+    "right": 0.972222,
+    "bottom": 0.650862
+  },
+  "364": {
+    "quarterId": 145,
+    "hizbNumber": 37,
+    "hizbFraction": 1,
+    "line": 10,
+    "left": 0.543056,
+    "top": 0.521552,
+    "right": 0.568056,
+    "bottom": 0.672414
+  },
+  "369": {
+    "quarterId": 147,
+    "hizbNumber": 37,
+    "hizbFraction": 3,
+    "line": 10,
+    "left": 0.66875,
+    "top": 0.5,
+    "right": 0.693056,
+    "bottom": 0.650862
+  },
+  "371": {
+    "quarterId": 148,
+    "hizbNumber": 38,
+    "hizbFraction": 0,
+    "line": 14,
+    "left": 0.722222,
+    "top": 0.556034,
+    "right": 0.747222,
+    "bottom": 0.706897
+  },
+  "374": {
+    "quarterId": 149,
+    "hizbNumber": 38,
+    "hizbFraction": 1,
+    "line": 12,
+    "left": 0.304861,
+    "top": 0.530172,
+    "right": 0.330556,
+    "bottom": 0.681034
+  },
+  "379": {
+    "quarterId": 151,
+    "hizbNumber": 38,
+    "hizbFraction": 3,
+    "line": 5,
+    "left": 0.285417,
+    "top": 0.478448,
+    "right": 0.310417,
+    "bottom": 0.62931
+  },
+  "382": {
+    "quarterId": 152,
+    "hizbNumber": 39,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.94375,
+    "top": 0.456897,
+    "right": 0.96875,
+    "bottom": 0.607759
+  },
+  "384": {
+    "quarterId": 153,
+    "hizbNumber": 39,
+    "hizbFraction": 1,
+    "line": 4,
+    "left": 0.191667,
+    "top": 0.431034,
+    "right": 0.216667,
+    "bottom": 0.586207
+  },
+  "386": {
+    "quarterId": 154,
+    "hizbNumber": 39,
+    "hizbFraction": 2,
+    "line": 11,
+    "left": 0.944444,
+    "top": 0.508621,
+    "right": 0.969444,
+    "bottom": 0.663793
+  },
+  "389": {
+    "quarterId": 155,
+    "hizbNumber": 39,
+    "hizbFraction": 3,
+    "line": 0,
+    "left": 0.950694,
+    "top": 0.452586,
+    "right": 0.975694,
+    "bottom": 0.607759
+  },
+  "392": {
+    "quarterId": 156,
+    "hizbNumber": 40,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.948611,
+    "top": 0.491379,
+    "right": 0.973611,
+    "bottom": 0.642241
+  },
+  "394": {
+    "quarterId": 157,
+    "hizbNumber": 40,
+    "hizbFraction": 1,
+    "line": 9,
+    "left": 0.522222,
+    "top": 0.491379,
+    "right": 0.547917,
+    "bottom": 0.642241
+  },
+  "399": {
+    "quarterId": 159,
+    "hizbNumber": 40,
+    "hizbFraction": 3,
+    "line": 5,
+    "left": 0.441667,
+    "top": 0.482759,
+    "right": 0.467361,
+    "bottom": 0.637931
+  },
+  "402": {
+    "quarterId": 160,
+    "hizbNumber": 41,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.946528,
+    "top": 0.452586,
+    "right": 0.971528,
+    "bottom": 0.603448
+  },
+  "407": {
+    "quarterId": 162,
+    "hizbNumber": 41,
+    "hizbFraction": 2,
+    "line": 12,
+    "left": 0.529861,
+    "top": 0.525862,
+    "right": 0.554861,
+    "bottom": 0.676724
+  },
+  "410": {
+    "quarterId": 163,
+    "hizbNumber": 41,
+    "hizbFraction": 3,
+    "line": 3,
+    "left": 0.343056,
+    "top": 0.530172,
+    "right": 0.367361,
+    "bottom": 0.681034
+  },
+  "413": {
+    "quarterId": 164,
+    "hizbNumber": 42,
+    "hizbFraction": 0,
+    "line": 4,
+    "left": 0.209722,
+    "top": 0.443966,
+    "right": 0.234722,
+    "bottom": 0.599138
+  },
+  "415": {
+    "quarterId": 165,
+    "hizbNumber": 42,
+    "hizbFraction": 1,
+    "line": 13,
+    "left": 0.202083,
+    "top": 0.564655,
+    "right": 0.227083,
+    "bottom": 0.715517
+  },
+  "420": {
+    "quarterId": 167,
+    "hizbNumber": 42,
+    "hizbFraction": 3,
+    "line": 3,
+    "left": 0.591667,
+    "top": 0.431034,
+    "right": 0.616667,
+    "bottom": 0.586207
+  },
+  "422": {
+    "quarterId": 168,
+    "hizbNumber": 43,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.938194,
+    "top": 0.465517,
+    "right": 0.963194,
+    "bottom": 0.62069
+  },
+  "425": {
+    "quarterId": 169,
+    "hizbNumber": 43,
+    "hizbFraction": 1,
+    "line": 0,
+    "left": 0.948611,
+    "top": 0.50431,
+    "right": 0.973611,
+    "bottom": 0.655172
+  },
+  "426": {
+    "quarterId": 170,
+    "hizbNumber": 43,
+    "hizbFraction": 2,
+    "line": 10,
+    "left": 0.34375,
+    "top": 0.50431,
+    "right": 0.36875,
+    "bottom": 0.659483
+  },
+  "429": {
+    "quarterId": 171,
+    "hizbNumber": 43,
+    "hizbFraction": 3,
+    "line": 4,
+    "left": 0.54375,
+    "top": 0.538793,
+    "right": 0.56875,
+    "bottom": 0.693966
+  },
+  "431": {
+    "quarterId": 172,
+    "hizbNumber": 44,
+    "hizbFraction": 0,
+    "line": 2,
+    "left": 0.945139,
+    "top": 0.491379,
+    "right": 0.970139,
+    "bottom": 0.642241
+  },
+  "433": {
+    "quarterId": 173,
+    "hizbNumber": 44,
+    "hizbFraction": 1,
+    "line": 10,
+    "left": 0.515972,
+    "top": 0.517241,
+    "right": 0.540972,
+    "bottom": 0.668103
+  },
+  "436": {
+    "quarterId": 174,
+    "hizbNumber": 44,
+    "hizbFraction": 2,
+    "line": 9,
+    "left": 0.940278,
+    "top": 0.482759,
+    "right": 0.965278,
+    "bottom": 0.637931
+  },
+  "439": {
+    "quarterId": 175,
+    "hizbNumber": 44,
+    "hizbFraction": 3,
+    "line": 5,
+    "left": 0.470139,
+    "top": 0.50431,
+    "right": 0.495139,
+    "bottom": 0.659483
+  },
+  "442": {
+    "quarterId": 176,
+    "hizbNumber": 45,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.944444,
+    "top": 0.469828,
+    "right": 0.96875,
+    "bottom": 0.625
+  },
+  "444": {
+    "quarterId": 177,
+    "hizbNumber": 45,
+    "hizbFraction": 1,
+    "line": 3,
+    "left": 0.532639,
+    "top": 0.469828,
+    "right": 0.557639,
+    "bottom": 0.62069
+  },
+  "446": {
+    "quarterId": 178,
+    "hizbNumber": 45,
+    "hizbFraction": 2,
+    "line": 13,
+    "left": 0.952083,
+    "top": 0.543103,
+    "right": 0.977083,
+    "bottom": 0.693966
+  },
+  "449": {
+    "quarterId": 179,
+    "hizbNumber": 45,
+    "hizbFraction": 3,
+    "line": 2,
+    "left": 0.158333,
+    "top": 0.439655,
+    "right": 0.183333,
+    "bottom": 0.594828
+  },
+  "451": {
+    "quarterId": 180,
+    "hizbNumber": 46,
+    "hizbFraction": 0,
+    "line": 9,
+    "left": 0.757639,
+    "top": 0.508621,
+    "right": 0.783333,
+    "bottom": 0.659483
+  },
+  "454": {
+    "quarterId": 181,
+    "hizbNumber": 46,
+    "hizbFraction": 1,
+    "line": 3,
+    "left": 0.620833,
+    "top": 0.465517,
+    "right": 0.645833,
+    "bottom": 0.62069
+  },
+  "456": {
+    "quarterId": 182,
+    "hizbNumber": 46,
+    "hizbFraction": 2,
+    "line": 7,
+    "left": 0.309722,
+    "top": 0.487069,
+    "right": 0.334722,
+    "bottom": 0.642241
+  },
+  "459": {
+    "quarterId": 183,
+    "hizbNumber": 46,
+    "hizbFraction": 3,
+    "line": 7,
+    "left": 0.946528,
+    "top": 0.482759,
+    "right": 0.971528,
+    "bottom": 0.637931
+  },
+  "462": {
+    "quarterId": 184,
+    "hizbNumber": 47,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.946528,
+    "top": 0.435345,
+    "right": 0.971528,
+    "bottom": 0.590517
+  },
+  "464": {
+    "quarterId": 185,
+    "hizbNumber": 47,
+    "hizbFraction": 1,
+    "line": 8,
+    "left": 0.943056,
+    "top": 0.478448,
+    "right": 0.968056,
+    "bottom": 0.62931
+  },
+  "469": {
+    "quarterId": 187,
+    "hizbNumber": 47,
+    "hizbFraction": 3,
+    "line": 5,
+    "left": 0.307639,
+    "top": 0.474138,
+    "right": 0.332639,
+    "bottom": 0.625
+  },
+  "472": {
+    "quarterId": 188,
+    "hizbNumber": 48,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.942361,
+    "top": 0.487069,
+    "right": 0.967361,
+    "bottom": 0.637931
+  },
+  "474": {
+    "quarterId": 189,
+    "hizbNumber": 48,
+    "hizbFraction": 1,
+    "line": 12,
+    "left": 0.170833,
+    "top": 0.512931,
+    "right": 0.195833,
+    "bottom": 0.663793
+  },
+  "477": {
+    "quarterId": 190,
+    "hizbNumber": 48,
+    "hizbFraction": 2,
+    "line": 9,
+    "left": 0.172917,
+    "top": 0.525862,
+    "right": 0.197917,
+    "bottom": 0.676724
+  },
+  "479": {
+    "quarterId": 191,
+    "hizbNumber": 48,
+    "hizbFraction": 3,
+    "line": 6,
+    "left": 0.549306,
+    "top": 0.512931,
+    "right": 0.574306,
+    "bottom": 0.668103
+  },
+  "482": {
+    "quarterId": 192,
+    "hizbNumber": 49,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.943056,
+    "top": 0.456897,
+    "right": 0.968056,
+    "bottom": 0.607759
+  },
+  "484": {
+    "quarterId": 193,
+    "hizbNumber": 49,
+    "hizbFraction": 1,
+    "line": 3,
+    "left": 0.146528,
+    "top": 0.461207,
+    "right": 0.171528,
+    "bottom": 0.612069
+  },
+  "486": {
+    "quarterId": 194,
+    "hizbNumber": 49,
+    "hizbFraction": 2,
+    "line": 8,
+    "left": 0.778472,
+    "top": 0.5,
+    "right": 0.803472,
+    "bottom": 0.650862
+  },
+  "488": {
+    "quarterId": 195,
+    "hizbNumber": 49,
+    "hizbFraction": 3,
+    "line": 12,
+    "left": 0.211806,
+    "top": 0.508621,
+    "right": 0.236806,
+    "bottom": 0.663793
+  },
+  "491": {
+    "quarterId": 196,
+    "hizbNumber": 50,
+    "hizbFraction": 0,
+    "line": 2,
+    "left": 0.947222,
+    "top": 0.474138,
+    "right": 0.972222,
+    "bottom": 0.62931
+  },
+  "493": {
+    "quarterId": 197,
+    "hizbNumber": 50,
+    "hizbFraction": 1,
+    "line": 10,
+    "left": 0.4625,
+    "top": 0.530172,
+    "right": 0.4875,
+    "bottom": 0.685345
+  },
+  "496": {
+    "quarterId": 198,
+    "hizbNumber": 50,
+    "hizbFraction": 2,
+    "line": 13,
+    "left": 0.947917,
+    "top": 0.538793,
+    "right": 0.972917,
+    "bottom": 0.689655
+  },
+  "499": {
+    "quarterId": 199,
+    "hizbNumber": 50,
+    "hizbFraction": 3,
+    "line": 12,
+    "left": 0.769444,
+    "top": 0.534483,
+    "right": 0.795139,
+    "bottom": 0.689655
+  },
+  "505": {
+    "quarterId": 201,
+    "hizbNumber": 51,
+    "hizbFraction": 1,
+    "line": 0,
+    "left": 0.946528,
+    "top": 0.474138,
+    "right": 0.971528,
+    "bottom": 0.625
+  },
+  "507": {
+    "quarterId": 202,
+    "hizbNumber": 51,
+    "hizbFraction": 2,
+    "line": 12,
+    "left": 0.488889,
+    "top": 0.517241,
+    "right": 0.513889,
+    "bottom": 0.668103
+  },
+  "510": {
+    "quarterId": 203,
+    "hizbNumber": 51,
+    "hizbFraction": 3,
+    "line": 5,
+    "left": 0.776389,
+    "top": 0.512931,
+    "right": 0.801389,
+    "bottom": 0.663793
+  },
+  "513": {
+    "quarterId": 204,
+    "hizbNumber": 52,
+    "hizbFraction": 0,
+    "line": 5,
+    "left": 0.293056,
+    "top": 0.50431,
+    "right": 0.318056,
+    "bottom": 0.655172
+  },
+  "517": {
+    "quarterId": 206,
+    "hizbNumber": 52,
+    "hizbFraction": 2,
+    "line": 5,
+    "left": 0.710417,
+    "top": 0.474138,
+    "right": 0.735417,
+    "bottom": 0.625
+  },
+  "519": {
+    "quarterId": 207,
+    "hizbNumber": 52,
+    "hizbFraction": 3,
+    "line": 8,
+    "left": 0.503472,
+    "top": 0.491379,
+    "right": 0.528472,
+    "bottom": 0.646552
+  },
+  "522": {
+    "quarterId": 208,
+    "hizbNumber": 53,
+    "hizbFraction": 0,
+    "line": 0,
+    "left": 0.945833,
+    "top": 0.461207,
+    "right": 0.970833,
+    "bottom": 0.612069
+  },
+  "524": {
+    "quarterId": 209,
+    "hizbNumber": 53,
+    "hizbFraction": 1,
+    "line": 8,
+    "left": 0.2625,
+    "top": 0.512931,
+    "right": 0.2875,
+    "bottom": 0.663793
+  },
+  "526": {
+    "quarterId": 210,
+    "hizbNumber": 53,
+    "hizbFraction": 2,
+    "line": 13,
+    "left": 0.404167,
+    "top": 0.517241,
+    "right": 0.429861,
+    "bottom": 0.672414
+  },
+  "529": {
+    "quarterId": 211,
+    "hizbNumber": 53,
+    "hizbFraction": 3,
+    "line": 1,
+    "left": 0.130556,
+    "top": 0.448276,
+    "right": 0.155556,
+    "bottom": 0.603448
+  },
+  "536": {
+    "quarterId": 214,
+    "hizbNumber": 54,
+    "hizbFraction": 2,
+    "line": 13,
+    "left": 0.21875,
+    "top": 0.512931,
+    "right": 0.24375,
+    "bottom": 0.668103
+  },
+  "539": {
+    "quarterId": 215,
+    "hizbNumber": 54,
+    "hizbFraction": 3,
+    "line": 9,
+    "left": 0.626389,
+    "top": 0.512931,
+    "right": 0.651389,
+    "bottom": 0.663793
+  },
+  "544": {
+    "quarterId": 217,
+    "hizbNumber": 55,
+    "hizbFraction": 1,
+    "line": 4,
+    "left": 0.350694,
+    "top": 0.469828,
+    "right": 0.375694,
+    "bottom": 0.625
+  },
+  "547": {
+    "quarterId": 218,
+    "hizbNumber": 55,
+    "hizbFraction": 2,
+    "line": 2,
+    "left": 0.357639,
+    "top": 0.49569,
+    "right": 0.382639,
+    "bottom": 0.646552
+  },
+  "550": {
+    "quarterId": 219,
+    "hizbNumber": 55,
+    "hizbFraction": 3,
+    "line": 1,
+    "left": 0.386111,
+    "top": 0.465517,
+    "right": 0.411111,
+    "bottom": 0.616379
+  },
+  "554": {
+    "quarterId": 221,
+    "hizbNumber": 56,
+    "hizbFraction": 1,
+    "line": 12,
+    "left": 0.711806,
+    "top": 0.517241,
+    "right": 0.736806,
+    "bottom": 0.672414
+  },
+  "569": {
+    "quarterId": 227,
+    "hizbNumber": 57,
+    "hizbFraction": 3,
+    "line": 3,
+    "left": 0.596528,
+    "top": 0.448276,
+    "right": 0.621528,
+    "bottom": 0.599138
+  },
+  "575": {
+    "quarterId": 229,
+    "hizbNumber": 58,
+    "hizbFraction": 1,
+    "line": 0,
+    "left": 0.947222,
+    "top": 0.474138,
+    "right": 0.970833,
+    "bottom": 0.625
+  },
+  "579": {
+    "quarterId": 231,
+    "hizbNumber": 58,
+    "hizbFraction": 3,
+    "line": 9,
+    "left": 0.671528,
+    "top": 0.482759,
+    "right": 0.696528,
+    "bottom": 0.637931
+  },
+  "600": {
+    "quarterId": 239,
+    "hizbNumber": 60,
+    "hizbFraction": 3,
+    "line": 1,
+    "left": 0.656944,
+    "top": 0.443966,
+    "right": 0.681944,
+    "bottom": 0.599138
+  }
+}

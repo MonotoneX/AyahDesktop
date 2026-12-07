@@ -7,11 +7,30 @@ import pageMarkerLight from "@/assets/ornaments/page_marker_light.png";
 import pageMarkerDark from "@/assets/ornaments/page_marker_dark.png";
 import chapterHeaderLight from "@/assets/ornaments/chapter_header_light.png";
 import chapterHeaderDark from "@/assets/ornaments/chapter_header_dark.png";
+import quarterMarkersData from "@/data/quarterMarkers.json";
 import { assetBaseUrl, type MushafPageData, type Verse, tauriInvoke } from "@/lib/tauri";
 import { useResolvedTheme } from "@/lib/theme";
-import { cn, toAr } from "@/lib/utils";
+import {
+  cn,
+  formatQuarterShort,
+  QUARTER_FRACTION_COLORS,
+  toAr,
+} from "@/lib/utils";
 import { pageAtomFamily } from "@/state/atoms";
 import { useAyahStore } from "@/store/useAyahStore";
+
+interface QuarterStarBox {
+  quarterId: number;
+  hizbNumber: number;
+  hizbFraction: number;
+  line: number;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const QUARTER_STAR_BY_PAGE = quarterMarkersData as Record<string, QuarterStarBox>;
 
 const preloadedPages = new Set<number>();
 
@@ -76,6 +95,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
   const pageResult = useAtomValue(pageAtomFamily(pageNumber));
   const chapters = useAyahStore((s) => s.chapters);
   const parts = useAyahStore((s) => s.parts);
+  const quarters = useAyahStore((s) => s.quarters);
   const favorites = useAyahStore((s) => s.favorites);
   const theme = useAyahStore((s) => s.settings.theme);
   const renderMode = useAyahStore((s) => s.settings.render_mode);
@@ -171,6 +191,11 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
     `الجزء ${toAr(pageData.info.part_number)}`;
 
   const isOddPage = pageData.info.number % 2 === 1;
+  const pageQuarter =
+    pageData.info.quarter_id != null
+      ? quarters.find((q) => q.identifier === pageData.info.quarter_id) ?? null
+      : null;
+  const pageQuarterStar = QUARTER_STAR_BY_PAGE[String(pageData.info.number)] ?? null;
 
   const favoriteIds = new Set(favorites.map((f) => f.favorite.ayah_id));
   const bmByVerse = new Map<number, string>();
@@ -320,15 +345,64 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                     />
                   )}
 
-                {/* Native 1440x232 Mushaf line PNG centered in the compact 160px row (145% = 232/160) so transparent vertical margins overlap cleanly without stretching */}
-                <div className="pointer-events-none absolute top-1/2 left-0 z-20 h-[145%] w-full -translate-y-1/2">
-                  <img
-                    src={`${baseUrl}/quran-images/${pageData.info.number}/${lineIdx + 1}.png`}
-                    alt=""
-                    draggable={false}
-                    decoding="async"
-                    className="mushaf-line-img block h-full w-full object-contain"
-                  />
+                {/* Native 1440x232 Mushaf line PNG centered in the compact 160px row with exact 1440/232 aspect ratio so percentage overlays (quarter star & verse markers) align 1:1 with PNG pixels */}
+                <div
+                  className="pointer-events-none absolute top-1/2 left-0 z-20 w-full -translate-y-1/2"
+                  style={{ aspectRatio: "1440 / 232" }}
+                >
+                  {(() => {
+                    const lineImgUrl = `${baseUrl}/quran-images/${pageData.info.number}/${lineIdx + 1}.png`;
+                    const star =
+                      pageQuarterStar && pageQuarterStar.line === lineIdx
+                        ? pageQuarterStar
+                        : null;
+                    const starColor = star
+                      ? QUARTER_FRACTION_COLORS[star.hizbFraction] ?? "#2e9e62"
+                      : null;
+                    const l = star ? star.left * 100 : 0;
+                    const t = star ? star.top * 100 : 0;
+                    const r = star ? star.right * 100 : 0;
+                    const b = star ? star.bottom * 100 : 0;
+
+                    return (
+                      <>
+                        <img
+                          src={lineImgUrl}
+                          alt=""
+                          draggable={false}
+                          decoding="async"
+                          style={
+                            star
+                              ? {
+                                  clipPath: `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${l}% ${t}%, ${r}% ${t}%, ${r}% ${b}%, ${l}% ${b}%, ${l}% ${t}%)`,
+                                }
+                              : undefined
+                          }
+                          className="mushaf-line-img block h-full w-full"
+                        />
+                        {star && starColor && (
+                          <div
+                            aria-hidden="true"
+                            data-testid="quarter-star-overlay"
+                            data-quarter-fraction={star.hizbFraction}
+                            className="pointer-events-none absolute inset-0"
+                            style={{
+                              backgroundColor: starColor,
+                              clipPath: `inset(${t}% ${100 - r}% ${100 - b}% ${l}%)`,
+                              WebkitMaskImage: `url("${lineImgUrl}")`,
+                              maskImage: `url("${lineImgUrl}")`,
+                              WebkitMaskSize: "100% 100%",
+                              maskSize: "100% 100%",
+                              WebkitMaskPosition: "center",
+                              maskPosition: "center",
+                              WebkitMaskRepeat: "no-repeat",
+                              maskRepeat: "no-repeat",
+                            }}
+                          />
+                        )}
+                      </>
+                    );
+                  })()}
 
                   {/* Compact Verse Number Rosette Ornament aligned 1:1 with the 1440x232 line image */}
                   {lineMarkers.map((v) => {
@@ -439,14 +513,49 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                       "border-[var(--accent)] bg-[var(--hl-selected)]"
                   )}
                 >
-                  {v.hafs_smart_text || (
-                    <>
-                      {v.uthmanic_hafs_text}{" "}
-                      <span className="text-[0.75em] text-[var(--accent)]">
-                        ﴿{toAr(v.verse_number)}﴾
-                      </span>
-                    </>
-                  )}
+                  {(() => {
+                    const verseQuarter =
+                      pageQuarter && pageQuarter.first_verse_id === v.verse_id
+                        ? pageQuarter
+                        : null;
+                    const qColor = verseQuarter
+                      ? QUARTER_FRACTION_COLORS[verseQuarter.hizb_fraction] ??
+                        "#2e9e62"
+                      : null;
+                    const hasStarInUthmanic =
+                      v.uthmanic_hafs_text.startsWith("۞");
+
+                    if (v.hafs_smart_text) {
+                      return (
+                        <>
+                          {verseQuarter && hasStarInUthmanic && qColor && (
+                            <span
+                              style={{ color: qColor }}
+                              className="ml-1 inline-block"
+                            >
+                              ۞
+                            </span>
+                          )}
+                          {v.hafs_smart_text}
+                        </>
+                      );
+                    }
+                    return (
+                      <>
+                        {verseQuarter && hasStarInUthmanic && qColor ? (
+                          <>
+                            <span style={{ color: qColor }}>۞</span>
+                            {v.uthmanic_hafs_text.slice(1)}
+                          </>
+                        ) : (
+                          v.uthmanic_hafs_text
+                        )}{" "}
+                        <span className="text-[0.75em] text-[var(--accent)]">
+                          ﴿{toAr(v.verse_number)}﴾
+                        </span>
+                      </>
+                    );
+                  })()}
                 </button>
               </React.Fragment>
             );
@@ -461,16 +570,37 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
           isOddPage ? "justify-start" : "justify-end"
         )}
       >
-        <div className="relative inline-flex h-8 w-20 items-center justify-center">
-          <img
-            src={pageMarkerImg}
-            alt=""
-            draggable={false}
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-90"
-          />
-          <span className="relative z-10 text-[0.82rem] font-bold text-[var(--text)]">
+        <div
+          data-testid="page-footer-marker"
+          className="inline-flex h-8 min-w-20 items-center justify-center gap-2 whitespace-nowrap px-1 opacity-95"
+          style={{
+            borderStyle: "solid",
+            borderWidth: "0 26px",
+            borderImageSource: `url("${pageMarkerImg}")`,
+            borderImageSlice: "0 380 0 380 fill",
+            borderImageRepeat: "stretch",
+          }}
+        >
+          <span className="text-[0.82rem] font-bold leading-none text-[var(--text)]">
             {toAr(pageData.info.number)}
           </span>
+          {pageQuarter && (
+            <>
+              <span
+                aria-hidden="true"
+                className="h-3.5 w-px bg-[var(--text-muted)]/40"
+              />
+              <span
+                data-testid="page-footer-quarter"
+                className="text-[0.76rem] font-medium leading-none text-[var(--text)]"
+              >
+                {formatQuarterShort(
+                  pageQuarter.hizb_number,
+                  pageQuarter.hizb_fraction
+                )}
+              </span>
+            </>
+          )}
         </div>
       </div>
     </article>
