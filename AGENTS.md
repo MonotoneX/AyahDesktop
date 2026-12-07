@@ -158,8 +158,10 @@ cargo test --workspace
 ### Testing & Automating the Running App with Tauri MCP (`tauri-mcp`)
 Debug builds (`#[cfg(debug_assertions)]` in `crates/ayah-desktop/src/lib.rs`) automatically start `tauri-plugin-mcp-bridge` on `127.0.0.1:9223` (excluded from release builds). `src-tauri/tauri.conf.json` enables `"withGlobalTauri": true` and `src-tauri/capabilities/default.json` grants `"mcp-bridge:default"`.
 
+> **Important:** Do **not** assume the app is already running. If `127.0.0.1:9223` is not listening, **start the app yourself** (e.g., `pnpm tauri dev` in the background, or `pnpm dev` + `./target/debug/ayah-desktop-app` when Rust hasn't changed), wait for port `9223` to come up, run your `tauri-mcp` checks, and stop both the session and any processes you started when finished.
+
 ```bash
-# 1. Start the app in dev mode (or run Vite + target/debug/ayah-desktop-app)
+# 1. Start the app yourself in dev mode (or run Vite + target/debug/ayah-desktop-app)
 pnpm tauri dev
 
 # 2. Connect a stateful automation session via the tauri-mcp CLI
