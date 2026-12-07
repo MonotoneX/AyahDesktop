@@ -6,7 +6,12 @@ import {
   tauriInvoke,
 } from "@/lib/tauri";
 import { formatMegabytes, useUpdaterStore } from "@/lib/updater";
-import { cn, toAr } from "@/lib/utils";
+import {
+  CHAPTER_REVELATION_COLORS,
+  cn,
+  QUARTER_FRACTION_COLORS,
+  toAr,
+} from "@/lib/utils";
 import { useAyahStore } from "@/store/useAyahStore";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
@@ -17,8 +22,10 @@ export function SettingsDialog() {
   const open = useAyahStore((s) => s.settingsOpen);
   const settings = useAyahStore((s) => s.settings);
   const autoHideFloatingControls = useAyahStore((s) => s.autoHideFloatingControls);
+  const coloredChapterHeaders = useAyahStore((s) => s.coloredChapterHeaders);
   const setSettingsOpen = useAyahStore((s) => s.setSettingsOpen);
   const setAutoHideFloatingControls = useAyahStore((s) => s.setAutoHideFloatingControls);
+  const setColoredChapterHeaders = useAyahStore((s) => s.setColoredChapterHeaders);
   const updateSettings = useAyahStore((s) => s.updateSettings);
   const setFavorites = useAyahStore((s) => s.setFavorites);
   const setNotes = useAyahStore((s) => s.setNotes);
@@ -211,6 +218,77 @@ export function SettingsDialog() {
             checked={autoHideFloatingControls}
             onCheckedChange={(v) => setAutoHideFloatingControls(v)}
           />
+        </div>
+
+        {/* Colored Chapter Headers + Color Legend Note */}
+        <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="text-[0.94rem] font-bold">تلوين عناوين السور</div>
+              <div className="text-[0.8rem] text-[var(--text-muted)]">
+                تلوين اسم السورة لتمييز السور المكية عن المدنية
+              </div>
+            </div>
+            <Switch
+              checked={coloredChapterHeaders}
+              onCheckedChange={(v) => setColoredChapterHeaders(v)}
+            />
+          </div>
+
+          <div
+            data-testid="mushaf-colors-legend"
+            className="flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-3.5 py-2.5 text-[0.78rem]"
+          >
+            <div className="font-bold text-[var(--text)]">دليل الألوان في المصحف</div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--text-muted)]">
+              <span className="font-semibold text-[var(--text)]">عناوين السور:</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: CHAPTER_REVELATION_COLORS.meccan }}
+                />
+                مكية
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: CHAPTER_REVELATION_COLORS.medinan }}
+                />
+                مدنية
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--text-muted)]">
+              <span className="font-semibold text-[var(--text)]">علامات الأرباع (۞):</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: QUARTER_FRACTION_COLORS[1] }}
+                />
+                1/4 الحزب
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: QUARTER_FRACTION_COLORS[2] }}
+                />
+                1/2 الحزب
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: QUARTER_FRACTION_COLORS[3] }}
+                />
+                3/4 الحزب
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: QUARTER_FRACTION_COLORS[0] }}
+                />
+                بداية الحزب
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Continuous Playback */}

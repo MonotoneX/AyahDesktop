@@ -40,6 +40,12 @@ export const QUARTER_FRACTION_COLORS: Record<number, string> = {
   0: "#d64545", // full Hizb — red
 };
 
+/** Maps chapter revelation type to the matching bookmark/separator colors. */
+export const CHAPTER_REVELATION_COLORS = {
+  meccan: "#d99b26", // golden (الفاصل الأصفر)
+  medinan: "#2e9e62", // green (الفاصل الأخضر)
+} as const;
+
 export function normalizeArabic(s: string): string {
   return (s || "")
     .replace(/[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u200E\u200F]/g, "")

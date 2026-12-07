@@ -11,6 +11,7 @@ import quarterMarkersData from "@/data/quarterMarkers.json";
 import { assetBaseUrl, type MushafPageData, type Verse, tauriInvoke } from "@/lib/tauri";
 import { useResolvedTheme } from "@/lib/theme";
 import {
+  CHAPTER_REVELATION_COLORS,
   cn,
   formatQuarterShort,
   QUARTER_FRACTION_COLORS,
@@ -100,6 +101,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
   const theme = useAyahStore((s) => s.settings.theme);
   const renderMode = useAyahStore((s) => s.settings.render_mode);
   const mushafZoom = useAyahStore((s) => s.settings.mushaf_zoom || 1);
+  const coloredChapterHeaders = useAyahStore((s) => s.coloredChapterHeaders);
   const selectedVerse = useAyahStore((s) => s.selectedVerse);
   const playingVerseId = useAyahStore((s) => s.playingVerseId);
   const bookmarks = useAyahStore((s) => s.bookmarks);
@@ -183,9 +185,6 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
   const chapterHeaderImg = isDark ? chapterHeaderDark : chapterHeaderLight;
 
   const baseUrl = assetBaseUrl();
-  const suraNames = pageData.chapters
-    .map((c) => `سورة ${c.arabic_title}`)
-    .join(" • ");
   const writtenJuz =
     parts.find((p) => p.number === pageData.info.part_number)?.arabic_title ??
     `الجزء ${toAr(pageData.info.part_number)}`;
@@ -219,7 +218,25 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
       {/* Top Page Header (RTL: Juz written title on RIGHT, Chapter name on LEFT) */}
       <div className="mb-1.5 flex items-center justify-between border-b border-[var(--border)] px-1 pb-1.5 text-[0.86rem]">
         <span className="text-[var(--text-muted)]">{writtenJuz}</span>
-        <span className="font-bold text-[var(--accent)]">{suraNames}</span>
+        <span className="font-bold text-[var(--accent)]">
+          {pageData.chapters.map((c, idx) => {
+            const chColor = coloredChapterHeaders
+              ? c.is_meccan
+                ? CHAPTER_REVELATION_COLORS.meccan
+                : CHAPTER_REVELATION_COLORS.medinan
+              : undefined;
+            return (
+              <React.Fragment key={c.number}>
+                {idx > 0 && (
+                  <span className="mx-1 text-[var(--text-muted)]">•</span>
+                )}
+                <span style={chColor ? { color: chColor } : undefined}>
+                  سورة {c.arabic_title}
+                </span>
+              </React.Fragment>
+            );
+          })}
+        </span>
       </div>
 
       {renderMode === "mushaf_images" ? (
@@ -235,6 +252,27 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
             const lineHeaders = pageData.chapter_headers.filter(
               (ch) => ch.line === lineIdx
             );
+            const activeHeader =
+              lineHls.length === 0
+                ? lineHeaders.find((h) =>
+                    pageData.verses.some(
+                      (v) => v.chapter_number === h.chapter_number
+                    )
+                  ) ?? null
+                : null;
+            const headerChapter = activeHeader
+              ? chapterByNum(activeHeader.chapter_number) ??
+                pageData.chapters.find(
+                  (c) => c.number === activeHeader.chapter_number
+                ) ??
+                null
+              : null;
+            const headerColor =
+              coloredChapterHeaders && headerChapter
+                ? headerChapter.is_meccan
+                  ? CHAPTER_REVELATION_COLORS.meccan
+                  : CHAPTER_REVELATION_COLORS.medinan
+                : null;
             const lineMarkers = pageData.verses.filter(
               (v) =>
                 v.marker_line === lineIdx &&
@@ -331,19 +369,14 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                 })}
 
                 {/* Authentic Surah Header Ornate Banner Frame (empty header lines only) */}
-                {lineHls.length === 0 &&
-                  lineHeaders.some((h) =>
-                    pageData.verses.some(
-                      (v) => v.chapter_number === h.chapter_number
-                    )
-                  ) && (
-                    <img
-                      src={chapterHeaderImg}
-                      alt=""
-                      draggable={false}
-                      className="pointer-events-none absolute top-1/2 left-0 z-10 h-[125%] w-full -translate-y-1/2 object-contain opacity-95"
-                    />
-                  )}
+                {activeHeader && (
+                  <img
+                    src={chapterHeaderImg}
+                    alt=""
+                    draggable={false}
+                    className="pointer-events-none absolute top-1/2 left-0 z-10 h-[125%] w-full -translate-y-1/2 object-contain opacity-95"
+                  />
+                )}
 
                 {/* Native 1440x232 Mushaf line PNG centered in the compact 160px row with exact 1440/232 aspect ratio so percentage overlays (quarter star & verse markers) align 1:1 with PNG pixels */}
                 <div
@@ -352,6 +385,26 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                 >
                   {(() => {
                     const lineImgUrl = `${baseUrl}/quran-images/${pageData.info.number}/${lineIdx + 1}.png`;
+                    if (activeHeader && headerColor) {
+                      return (
+                        <div
+                          aria-hidden="true"
+                          data-testid="chapter-title-colored"
+                          className="pointer-events-none h-full w-full"
+                          style={{
+                            backgroundColor: headerColor,
+                            WebkitMaskImage: `url("${lineImgUrl}")`,
+                            maskImage: `url("${lineImgUrl}")`,
+                            WebkitMaskSize: "100% 100%",
+                            maskSize: "100% 100%",
+                            WebkitMaskPosition: "center",
+                            maskPosition: "center",
+                            WebkitMaskRepeat: "no-repeat",
+                            maskRepeat: "no-repeat",
+                          }}
+                        />
+                      );
+                    }
                     const star =
                       pageQuarterStar && pageQuarterStar.line === lineIdx
                         ? pageQuarterStar
@@ -482,7 +535,32 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
             return (
               <React.Fragment key={v.verse_id}>
                 {showHeader && ch && (
-                  <div className="my-1 rounded-xl bg-[var(--accent-soft)] py-1.5 text-center text-[1.1rem] font-bold text-[var(--accent)]">
+                  <div
+                    style={
+                      coloredChapterHeaders
+                        ? {
+                            color: ch.is_meccan
+                              ? CHAPTER_REVELATION_COLORS.meccan
+                              : CHAPTER_REVELATION_COLORS.medinan,
+                            backgroundColor: `${
+                              ch.is_meccan
+                                ? CHAPTER_REVELATION_COLORS.meccan
+                                : CHAPTER_REVELATION_COLORS.medinan
+                            }20`,
+                            borderColor: `${
+                              ch.is_meccan
+                                ? CHAPTER_REVELATION_COLORS.meccan
+                                : CHAPTER_REVELATION_COLORS.medinan
+                            }55`,
+                          }
+                        : undefined
+                    }
+                    className={cn(
+                      "my-1 rounded-xl border border-transparent py-1.5 text-center text-[1.1rem] font-bold",
+                      !coloredChapterHeaders &&
+                        "bg-[var(--accent-soft)] text-[var(--accent)]"
+                    )}
+                  >
                     سورة {ch.arabic_title}
                   </div>
                 )}
