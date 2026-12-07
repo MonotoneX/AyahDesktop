@@ -68,7 +68,6 @@ AyahDesktop/
 
 ## 2. Git & Asset Hygiene Rules
 
-- **Default branch:** `master`.
 - **Commit incrementally** in logical chunks — avoid giant monolithic commits.
 - **Never commit** gitignored / generated / proprietary binaries:
   - `./decompiled/` (decompiled `ayah-7-8-2.apk`, kept locally as reference only)
@@ -123,7 +122,7 @@ Keep these user-specified requirements intact when modifying the UI:
 ## 4. Technical Gotchas & Platform Notes
 
 - **WebKitGTK / GStreamer `<audio>` cannot play custom URI schemes (`ayah://`):**
-  - `crates/ayah-desktop/src/lib.rs` spawns a lightweight loopback HTTP/1.1 server on `127.0.0.1:0` with full `206 Partial Content` Range support to serve locally downloaded MP3s (`http://127.0.0.1:<port>/audio-cache/{reciter}/{chapter:03}_{version}.mp3`). Do not switch local audio back to `ayah://`.
+  - `crates/ayah-desktop/src/lib.rs` spawns a lightweight loopback HTTP/1.1 server on `127.0.0.1:0` with full `206 Partial Content` Range support to serve locally downloaded MP3s (`http://127.0.0.1:<port>/audio-cache/{reciter}/{chapter:03}-{version}.mp3`). Do not switch local audio back to `ayah://`.
 - **Windows WebView2 custom protocol origin:**
   - `assetBaseUrl()` in `src/lib/tauri.ts` returns `http://ayah.localhost` on Windows and `ayah://localhost` on Linux/macOS.
 - **WebKitGTK streaming audio quirks (`AudioPlayerBar.tsx`):**
@@ -143,6 +142,7 @@ Keep these user-specified requirements intact when modifying the UI:
 Make sure `$HOME/.cargo/bin` is on `PATH`.
 
 ### Development & Verification
+
 ```bash
 # Run full desktop app with Vite HMR dev server
 pnpm tauri dev
@@ -156,6 +156,7 @@ cargo test --workspace
 ```
 
 ### Testing & Automating the Running App with Tauri MCP (`tauri-mcp`)
+
 Debug builds (`#[cfg(debug_assertions)]` in `crates/ayah-desktop/src/lib.rs`) automatically start `tauri-plugin-mcp-bridge` on `127.0.0.1:9223` (excluded from release builds). `src-tauri/tauri.conf.json` enables `"withGlobalTauri": true` and `src-tauri/capabilities/default.json` grants `"mcp-bridge:default"`.
 
 > **Important:** Do **not** assume the app is already running. If `127.0.0.1:9223` is not listening, **start the app yourself** (e.g., `pnpm tauri dev` in the background, or `pnpm dev` + `./target/debug/ayah-desktop-app` when Rust hasn't changed), wait for port `9223` to come up, run your `tauri-mcp` checks, and stop both the session and any processes you started when finished.
@@ -181,15 +182,19 @@ tauri-mcp driver-session stop
 ```
 
 > **Headless Linux note (no X11/Wayland display):** If `DISPLAY` and `WAYLAND_DISPLAY` are unset and `Xvfb` is unavailable, you can still launch the debug binary and run DOM/JS/IPC/console tests via GTK's `broadwayd`:
+>
 > ```bash
 > broadwayd :5 &
 > pnpm dev &
 > GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 WEBKIT_DISABLE_DMABUF_RENDERER=1 ./target/debug/ayah-desktop-app &
 > ```
+>
 > Note that `broadwayd` without a connected browser client reports an unset DPI to WebKitGTK (causing negative `devicePixelRatio` / collapsed CSS `100vw` in screenshots), so use `broadwayd` for DOM, accessibility, JS state, console, and IPC verification, and a real display (or `Xvfb`) for visual pixel screenshots.
 
 ### Build Self-Contained Linux AppImage
+
 > **Important on Ubuntu 24.04+ / 26.04+:** `NO_STRIP=true` is set in `build:linux` so `linuxdeploy`'s bundled `strip` does not fail on `.relr.dyn` sections.
+
 ```bash
 pnpm build:linux
 # Equivalent: NO_STRIP=true pnpm tauri build --bundles appimage
@@ -197,7 +202,9 @@ pnpm build:linux
 ```
 
 ### Cross-Compile Windows Installer (NSIS `.exe`) from Linux
+
 Requires `nsis`, `lld`, `llvm`, `clang` (`sudo apt-get install -y nsis lld llvm clang`), `rustup target add x86_64-pc-windows-msvc`, and `cargo install --locked cargo-xwin`:
+
 ```bash
 pnpm build:windows
 # Equivalent: pnpm tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
@@ -205,5 +212,6 @@ pnpm build:windows
 ```
 
 ### Automated Signed Releases & In-App Updates
+
 - Publishing a GitHub Release triggers `.github/workflows/release.yml`, which downloads the coupled Quran assets from the `assets-v1` prerelease, builds signed artifacts for Linux (`x86_64`), Windows (`x86_64` NSIS), and macOS (`aarch64` & `x86_64`), and uploads them alongside `latest.json`.
 - Signing uses minisign (`pnpm tauri signer generate`) with `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` stored as GitHub Actions secrets, and the matching public key embedded in `src-tauri/tauri.conf.json`. Never commit `*.key` files.

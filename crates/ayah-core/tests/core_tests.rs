@@ -24,6 +24,8 @@ fn cdn_urls_match_android_apk() {
         CdnClient::book_download_url(&book),
         "https://cdn.ayah.app/books/ar-ibn-kathir/ar-ibn-kathir-2024-04-21.db.zip"
     );
+    assert_eq!(CdnClient::audio_track_filename(2, 1), "002-1.mp3");
+    assert_eq!(CdnClient::audio_track_filename(114, 2), "114-2.mp3");
     assert_eq!(
         CdnClient::audio_track_url("husary", 2, 1),
         "https://audio.ayah.app/husary/002-1.mp3"

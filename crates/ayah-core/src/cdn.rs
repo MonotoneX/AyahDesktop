@@ -36,10 +36,18 @@ impl CdnClient {
         format!("{BOOKS_CDN_BASE}/{0}/{0}-{1}.db.zip", book.id, book.date)
     }
 
+    /// Builds the local/CDN filename for a Surah MP3 track: `{chapter:03}-{version}.mp3`.
+    pub fn audio_track_filename(chapter_number: i32, version: i32) -> String {
+        format!("{chapter_number:03}-{version}.mp3")
+    }
+
     /// Builds the official Ayah CDN URL for a Surah MP3 track.
     /// Matches `J0/C0280d0.java`: `https://audio.ayah.app/{reciterId}/{chapter:03}-{version}.mp3`.
     pub fn audio_track_url(reciter_id: &str, chapter_number: i32, version: i32) -> String {
-        format!("{AUDIO_CDN_BASE}/{reciter_id}/{chapter_number:03}-{version}.mp3")
+        format!(
+            "{AUDIO_CDN_BASE}/{reciter_id}/{}",
+            Self::audio_track_filename(chapter_number, version)
+        )
     }
 
     /// Downloads and extracts a Tafsir SQLite database into `dest_dir/{book.id}.db`.
@@ -76,7 +84,7 @@ impl CdnClient {
         Ok(dest_path)
     }
 
-    /// Downloads (or returns cached) Surah MP3 file in `cache_dir/{reciter_id}/{chapter:03}_{version}.mp3`.
+    /// Downloads (or returns cached) Surah MP3 file in `cache_dir/{reciter_id}/{chapter:03}-{version}.mp3`.
     pub async fn ensure_audio_cached(
         &self,
         reciter_id: &str,
@@ -85,7 +93,8 @@ impl CdnClient {
         cache_dir: &Path,
     ) -> Result<PathBuf> {
         let reciter_dir = cache_dir.join(reciter_id);
-        let file_path = reciter_dir.join(format!("{chapter_number:03}_{version}.mp3"));
+        let file_name = Self::audio_track_filename(chapter_number, version);
+        let file_path = reciter_dir.join(&file_name);
         if file_path.exists() {
             return Ok(file_path);
         }
@@ -102,7 +111,7 @@ impl CdnClient {
             .with_context(|| format!("Audio CDN error for {url}"))?;
 
         let bytes = resp.bytes().await?;
-        let tmp_path = reciter_dir.join(format!("{chapter_number:03}_{version}.mp3.part"));
+        let tmp_path = reciter_dir.join(format!("{file_name}.part"));
         tokio::fs::write(&tmp_path, &bytes).await?;
         tokio::fs::rename(&tmp_path, &file_path).await?;
         Ok(file_path)

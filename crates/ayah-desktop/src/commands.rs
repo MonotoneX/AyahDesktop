@@ -305,16 +305,14 @@ pub fn get_audio_stream(
     let timings = audio
         .get_timings(&track.track_id)
         .map_err(|e| e.to_string())?;
+    let file_name = CdnClient::audio_track_filename(chapter_number, track.version);
     let stream_url = CdnClient::audio_track_url(&reciter_id, chapter_number, track.version);
-    let local_file = state
-        .audio_cache_dir
-        .join(&reciter_id)
-        .join(format!("{chapter_number:03}_{}.mp3", track.version));
+    let local_file = state.audio_cache_dir.join(&reciter_id).join(&file_name);
     let is_downloaded = local_file.exists();
     let local_path_url = if is_downloaded {
         Some(format!(
-            "http://127.0.0.1:{}/audio-cache/{reciter_id}/{chapter_number:03}_{}.mp3",
-            state.local_audio_port, track.version
+            "http://127.0.0.1:{}/audio-cache/{reciter_id}/{file_name}",
+            state.local_audio_port
         ))
     } else {
         None
@@ -360,10 +358,11 @@ pub async fn download_chapter_audio(
         .await
         .map_err(|e| format!("فشل تحميل السورة: {e}"))?;
 
+    let file_name = CdnClient::audio_track_filename(chapter_number, track.version);
     let stream_url = CdnClient::audio_track_url(&reciter_id, chapter_number, track.version);
     let local_path_url = Some(format!(
-        "http://127.0.0.1:{}/audio-cache/{reciter_id}/{chapter_number:03}_{}.mp3",
-        state.local_audio_port, track.version
+        "http://127.0.0.1:{}/audio-cache/{reciter_id}/{file_name}",
+        state.local_audio_port
     ));
     Ok(AudioStreamInfo {
         stream_url,
