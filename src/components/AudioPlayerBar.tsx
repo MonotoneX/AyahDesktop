@@ -22,6 +22,8 @@ import { Button } from "./ui/button";
 import { Select } from "./ui/select";
 import { Slider } from "./ui/slider";
 
+const audioDownloadStatusCache = new Map<string, boolean>();
+
 interface AudioPlayerBarProps {
   currentPage: number;
   currentPageFirstChapter: number;
@@ -89,27 +91,38 @@ export function AudioPlayerBar({
   const chapterName = (num: number) =>
     chapters.find((c) => c.number === num)?.arabic_title ?? "";
 
-  // Check download status & metadata duration when chapter or reciter changes
+  // Lightweight download-status check when chapter or reciter changes (debounced & cached; avoids fetching full timings while idle)
   React.useEffect(() => {
     if (!selectedReciterId || !activeChapter) return;
+    const cacheKey = `${selectedReciterId}:${activeChapter}`;
+    const cached = audioDownloadStatusCache.get(cacheKey);
+    if (cached !== undefined) {
+      if (useAyahStore.getState().isLocalAudio !== cached) {
+        setAudioState({ isLocalAudio: cached });
+      }
+      return;
+    }
+
     let cancelled = false;
-    void tauriInvoke<AudioStreamInfo>("get_audio_stream", {
-      reciterId: selectedReciterId,
-      chapterNumber: activeChapter,
-    })
-      .then((info) => {
-        if (!cancelled) {
-          setAudioState({ isLocalAudio: info.is_downloaded });
-          if (info.track.end_time > 0) {
-            setTrackEndTime(info.track.end_time);
-          }
-        }
+    const timer = setTimeout(() => {
+      void tauriInvoke<boolean>("get_audio_download_status", {
+        reciterId: selectedReciterId,
+        chapterNumber: activeChapter,
       })
-      .catch(() => {});
+        .then((isDownloaded) => {
+          audioDownloadStatusCache.set(cacheKey, isDownloaded);
+          if (!cancelled && useAyahStore.getState().isLocalAudio !== isDownloaded) {
+            setAudioState({ isLocalAudio: isDownloaded });
+          }
+        })
+        .catch(() => {});
+    }, playingChapter != null ? 0 : 180);
+
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [selectedReciterId, activeChapter, setAudioState]);
+  }, [selectedReciterId, activeChapter, playingChapter, setAudioState]);
 
   const resolveAudioSrc = (info: AudioStreamInfo): string => {
     // Local files are served from our loopback http://127.0.0.1:<port>/audio-cache/... server
@@ -150,6 +163,10 @@ export function AudioPlayerBar({
           activeTimings: info.timings,
           isLocalAudio: info.is_downloaded,
         });
+        audioDownloadStatusCache.set(
+          `${selectedReciterId}:${chapterNum}`,
+          info.is_downloaded
+        );
 
         const sameSource = el.src === src && el.readyState >= 2;
         if (sameSource) {
@@ -248,6 +265,7 @@ export function AudioPlayerBar({
         reciterId: selectedReciterId,
         chapterNumber: activeChapter,
       });
+      audioDownloadStatusCache.set(`${selectedReciterId}:${activeChapter}`, true);
       setAudioState({
         isLocalAudio: true,
         isDownloadingAudio: false,

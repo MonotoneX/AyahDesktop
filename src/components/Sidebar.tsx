@@ -35,7 +35,7 @@ const TABS: { id: SidebarTab; label: string }[] = [
   { id: "khatmah", label: "الختمة" },
 ];
 
-export function Sidebar({
+export const Sidebar = React.memo(function Sidebar({
   currentPage,
   currentPageChapters,
   onGoToPage,
@@ -223,9 +223,9 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Scrollable Content */}
+      {/* Scrollable Content (skipped while hidden so collapsed sidebar doesn't re-render 114+ rows on page turns) */}
       <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden px-3 py-2.5">
-        {trimmedQuery ? (
+        {hidden ? null : trimmedQuery ? (
           <>
             {matchingSuras.length > 0 && (
               <>
@@ -553,4 +553,4 @@ export function Sidebar({
       </div>
     </aside>
   );
-}
+});

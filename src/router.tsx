@@ -29,6 +29,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { TafsirPanel } from "@/components/TafsirPanel";
 import { VerseContextMenu } from "@/components/VerseContextMenu";
 import { Button } from "@/components/ui/button";
+import { getCachedPageSync } from "@/lib/pageCache";
 import { type Verse } from "@/lib/tauri";
 import { useResolvedTheme } from "@/lib/theme";
 import { useUpdaterStore } from "@/lib/updater";
@@ -40,7 +41,9 @@ function RootShell() {
   const bootResult = useAtomValue(bootstrapAtom);
   const initialized = useAyahStore((s) => s.initialized);
   const startupError = useAyahStore((s) => s.startupError);
-  const settings = useAyahStore((s) => s.settings);
+  const theme = useAyahStore((s) => s.settings.theme);
+  const fontScale = useAyahStore((s) => s.settings.font_scale);
+  const mushafZoom = useAyahStore((s) => s.settings.mushaf_zoom);
   const toast = useAyahStore((s) => s.toast);
   const hydrate = useAyahStore((s) => s.hydrate);
   const showToast = useAyahStore((s) => s.showToast);
@@ -93,20 +96,20 @@ function RootShell() {
     }
   }, [bootResult, initialized, hydrate, navigate]);
 
-  const resolvedTheme = useResolvedTheme(settings.theme);
+  const resolvedTheme = useResolvedTheme(theme);
 
   // Apply CSS theme (including live "system" preference), font scale, and Mushaf zoom
   React.useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
     document.documentElement.style.setProperty(
       "--font-scale",
-      String(settings.font_scale || 1.05)
+      String(fontScale || 1.05)
     );
     document.documentElement.style.setProperty(
       "--mushaf-zoom",
-      String(settings.mushaf_zoom || 1.0)
+      String(mushafZoom || 1.0)
     );
-  }, [resolvedTheme, settings.font_scale, settings.mushaf_zoom]);
+  }, [resolvedTheme, fontScale, mushafZoom]);
 
   if (AsyncResult.isWaiting(bootResult) && !initialized) {
     return (
@@ -226,12 +229,14 @@ function ReaderPage() {
   const navigate = useNavigate();
 
   const pageResult = useAtomValue(pageAtomFamily(pageNumber));
-  const pageData = AsyncResult.isSuccess(pageResult) ? pageResult.value : null;
+  const pageData = AsyncResult.isSuccess(pageResult)
+    ? pageResult.value
+    : getCachedPageSync(pageNumber) ?? null;
 
   const sidebarOpen = useAyahStore((s) => s.sidebarOpen);
   const tafsirOpen = useAyahStore((s) => s.tafsirOpen);
   const autoHideFloatingControls = useAyahStore((s) => s.autoHideFloatingControls);
-  const settings = useAyahStore((s) => s.settings);
+  const dualPage = useAyahStore((s) => s.settings.dual_page);
   const setSidebarOpen = useAyahStore((s) => s.setSidebarOpen);
   const setTafsirOpen = useAyahStore((s) => s.setTafsirOpen);
   const restorePreferredSidebars = useAyahStore((s) => s.restorePreferredSidebars);
@@ -240,6 +245,7 @@ function ReaderPage() {
   const hasUpdateBadge = updateStatus === "available" || updateStatus === "ready";
   const selectVerse = useAyahStore((s) => s.selectVerse);
   const updateSettings = useAyahStore((s) => s.updateSettings);
+  const saveLastPage = useAyahStore((s) => s.saveLastPage);
 
   const [pageInput, setPageInput] = React.useState(String(pageNumber));
   const [windowWidth, setWindowWidth] = React.useState(() => window.innerWidth);
@@ -251,7 +257,7 @@ function ReaderPage() {
   const lastPointerWakeRef = React.useRef(0);
 
   // Responsive breakpoint: hide sidebars into overlay mode when space is too narrow for page + sidebars
-  const compactThreshold = settings.dual_page ? 1520 : 1220;
+  const compactThreshold = dualPage ? 1520 : 1220;
   const isCompact = windowWidth < compactThreshold;
   const prevCompactRef = React.useRef(isCompact);
 
@@ -366,10 +372,8 @@ function ReaderPage() {
 
   React.useEffect(() => {
     setPageInput(String(pageNumber));
-    if (settings.last_page !== pageNumber) {
-      updateSettings({ last_page: pageNumber });
-    }
-  }, [pageNumber]);
+    saveLastPage(pageNumber);
+  }, [pageNumber, saveLastPage]);
 
   const goToPage = React.useCallback(
     (targetPage: number, verse?: Verse | null) => {
@@ -467,7 +471,7 @@ function ReaderPage() {
   }, [pageNumber, goToPage, setSidebarOpen, setTafsirOpen, selectVerse, updateSettings]);
 
   const firstCh = pageData?.chapters?.[0];
-  const step = settings.dual_page ? 2 : 1;
+  const step = dualPage ? 2 : 1;
   const hideFloating = autoHideFloatingControls && !floatingVisible;
 
   const sidebarHeader = (
@@ -500,18 +504,18 @@ function ReaderPage() {
   const tafsirHeaderActions = (
     <>
       <Button
-        variant={settings.dual_page ? "accent" : "ghost"}
+        variant={dualPage ? "accent" : "ghost"}
         size="icon"
         className="h-8 w-8"
-        onClick={() => updateSettings({ dual_page: !settings.dual_page })}
+        onClick={() => updateSettings({ dual_page: !dualPage })}
         title={
-          settings.dual_page
+          dualPage
             ? "صفحتان — التبديل إلى صفحة واحدة"
             : "صفحة واحدة — التبديل إلى صفحتين"
         }
         aria-label="التبديل بين عرض صفحة واحدة أو صفحتين"
       >
-        {settings.dual_page ? (
+        {dualPage ? (
           <Columns2 className="h-4 w-4" />
         ) : (
           <FileText className="h-4 w-4" />
@@ -546,7 +550,7 @@ function ReaderPage() {
         }}
         className={
           isCompact && (sidebarOpen || tafsirOpen)
-            ? "absolute inset-0 z-30 bg-black/45 backdrop-blur-[1px] opacity-100 transition-opacity duration-200"
+            ? "absolute inset-0 z-30 bg-black/45 opacity-100 transition-opacity duration-200"
             : "pointer-events-none absolute inset-0 z-30 bg-black/45 opacity-0 transition-opacity duration-200"
         }
       />
@@ -622,18 +626,18 @@ function ReaderPage() {
             )}
           >
             <Button
-              variant={settings.dual_page ? "accent" : "ghost"}
+              variant={dualPage ? "accent" : "ghost"}
               size="icon"
               className="h-7 w-7"
-              onClick={() => updateSettings({ dual_page: !settings.dual_page })}
+              onClick={() => updateSettings({ dual_page: !dualPage })}
               title={
-                settings.dual_page
+                dualPage
                   ? "صفحتان — التبديل إلى صفحة واحدة"
                   : "صفحة واحدة — التبديل إلى صفحتين"
               }
               aria-label="التبديل بين عرض صفحة واحدة أو صفحتين"
             >
-              {settings.dual_page ? (
+              {dualPage ? (
                 <Columns2 className="h-4 w-4" />
               ) : (
                 <FileText className="h-4 w-4" />

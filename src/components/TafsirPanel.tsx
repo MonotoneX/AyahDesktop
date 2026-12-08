@@ -143,17 +143,18 @@ export function TafsirPanel({
       ? selectedBookIds
       : ["ar-mokhtasar"];
 
-  // Keep Effect atom synced with ordered multi-Tafsir selection
+  // Keep Effect atom synced with ordered multi-Tafsir selection ONLY when panel is open
   React.useEffect(() => {
+    if (!open) return;
     setTafsirQuery({
       bookIds: activeBookIds,
       verseId: selectedVerse?.verse_id ?? null,
       pageNumber: currentPage,
       version: reloadVersion,
     });
-  }, [activeBookIds.join(","), selectedVerse?.verse_id, currentPage, reloadVersion, setTafsirQuery]);
+  }, [open, activeBookIds.join(","), selectedVerse?.verse_id, currentPage, reloadVersion, setTafsirQuery]);
 
-  const sections = AsyncResult.isSuccess(tafsirResult) ? tafsirResult.value : [];
+  const sections = open && AsyncResult.isSuccess(tafsirResult) ? tafsirResult.value : [];
 
   const chapterName = (num: number) =>
     chapters.find((c) => c.number === num)?.arabic_title ?? "";

@@ -95,6 +95,7 @@ interface AyahStoreState {
 
   hydrate: (payload: BootstrapPayload) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
+  saveLastPage: (page: number) => void;
   setBooks: (books: BookStatus[]) => void;
   setBookmarks: (bookmarks: Bookmark[]) => void;
   setFavorites: (favorites: FavoriteWithVerse[]) => void;
@@ -150,6 +151,7 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let saveSettingsTimer: ReturnType<typeof setTimeout> | null = null;
+let saveLastPageTimer: ReturnType<typeof setTimeout> | null = null;
 
 function persistThemeToStorage(theme: string) {
   try {
@@ -266,8 +268,19 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
     set({ settings: next });
     if (saveSettingsTimer) clearTimeout(saveSettingsTimer);
     saveSettingsTimer = setTimeout(() => {
-      void tauriInvoke("save_settings", { settings: next }).catch(console.error);
+      void tauriInvoke("save_settings", { settings: get().settings }).catch(console.error);
     }, 250);
+  },
+
+  saveLastPage: (page) => {
+    if (saveLastPageTimer) clearTimeout(saveLastPageTimer);
+    saveLastPageTimer = setTimeout(() => {
+      const cur = get().settings;
+      if (cur.last_page === page) return;
+      const next = { ...cur, last_page: page };
+      set({ settings: next });
+      void tauriInvoke("save_settings", { settings: next }).catch(console.error);
+    }, 450);
   },
 
   setBooks: (books) => set({ books }),
