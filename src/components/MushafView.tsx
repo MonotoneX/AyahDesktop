@@ -8,8 +8,22 @@ import pageMarkerDark from "@/assets/ornaments/page_marker_dark.png";
 import chapterHeaderLight from "@/assets/ornaments/chapter_header_light.png";
 import chapterHeaderDark from "@/assets/ornaments/chapter_header_dark.png";
 import quarterMarkersData from "@/data/quarterMarkers.json";
-import { assetBaseUrl, type MushafPageData, type Verse, tauriInvoke } from "@/lib/tauri";
-import { useResolvedTheme } from "@/lib/theme";
+import {
+  type CanvasQuarterStar,
+  getCachedPageLinesSync,
+  loadPageLines,
+  paintMushafPageCanvas,
+  preloadPageLines,
+  quantizeMushafWidth,
+} from "@/lib/mushafImageCache";
+import { getCachedPageSync, preloadPagesData } from "@/lib/pageCache";
+import {
+  type ChapterHeader,
+  type MushafPageData,
+  type Verse,
+  type VerseHighlight,
+} from "@/lib/tauri";
+import { type ResolvedTheme, useResolvedTheme } from "@/lib/theme";
 import {
   CHAPTER_REVELATION_COLORS,
   cn,
@@ -33,23 +47,18 @@ interface QuarterStarBox {
 
 const QUARTER_STAR_BY_PAGE = quarterMarkersData as Record<string, QuarterStarBox>;
 
-const preloadedPages = new Set<number>();
+const THEME_INK_COLORS: Record<ResolvedTheme, string> = {
+  light: "#1a1612",
+  dark: "#eae4d8",
+  darker_night: "#c8c2b8",
+};
 
-/** Preloads the 15 Mushaf line PNGs and warms SQLite page cache for adjacent pages. */
-function preloadMushafPage(pageNum: number) {
-  if (pageNum < 1 || pageNum > 604 || preloadedPages.has(pageNum)) return;
-  preloadedPages.add(pageNum);
-
-  void tauriInvoke<MushafPageData>("get_page", { pageNumber: pageNum }).catch(
-    () => {}
-  );
-
-  const baseUrl = assetBaseUrl();
-  for (let line = 1; line <= 15; line++) {
-    const img = new Image();
-    img.decoding = "async";
-    img.src = `${baseUrl}/quran-images/${pageNum}/${line}.png`;
-  }
+interface IndexedLineData {
+  lineIdx: number;
+  highlights: VerseHighlight[];
+  activeHeader: ChapterHeader | null;
+  headerColor: string | null;
+  markers: Verse[];
 }
 
 function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
@@ -87,12 +96,85 @@ function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
   );
 }
 
+interface MushafPageCanvasProps {
+  pageNumber: number;
+  bucketWidth: number;
+  inkColor: string;
+  coloredHeaderLines: Map<number, string>;
+  quarterStar: (CanvasQuarterStar & { hizbFraction: number }) | null;
+  isActive: boolean;
+}
+
+/**
+ * Single `<canvas>` compositor for all 15 Mushaf line PNGs (mirroring Android's
+ * `QuranPageImageView.onDraw()` + `ALPHA_8` hardware tinting):
+ * - Paints synchronously on frame 0 when decoded bitmaps are already in the LRU cache
+ * - Eliminates 15 DOM `<img>` nodes, 15 dark-mode CSS filters, and duplicate mask fetches
+ */
+const MushafPageCanvas = React.memo(function MushafPageCanvas({
+  pageNumber,
+  bucketWidth,
+  inkColor,
+  coloredHeaderLines,
+  quarterStar,
+  isActive,
+}: MushafPageCanvasProps) {
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
+
+  React.useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let cancelled = false;
+    const paintOptions = {
+      bucketWidth,
+      inkColor,
+      coloredHeaderLines,
+      quarterStar,
+    };
+
+    const cached = getCachedPageLinesSync(pageNumber, bucketWidth);
+    if (cached) {
+      paintMushafPageCanvas(canvas, cached, paintOptions);
+      return;
+    }
+
+    void loadPageLines(pageNumber, bucketWidth).then((lines) => {
+      if (cancelled) return;
+      const el = canvasRef.current;
+      if (!el) return;
+      paintMushafPageCanvas(el, lines, paintOptions);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pageNumber, bucketWidth, inkColor, coloredHeaderLines, quarterStar]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      data-testid={isActive ? "mushaf-page-canvas" : undefined}
+      data-page={pageNumber}
+      data-has-colored-header={coloredHeaderLines.size > 0 ? "true" : undefined}
+      data-quarter-fraction={quarterStar ? String(quarterStar.hizbFraction) : undefined}
+      className="pointer-events-none absolute top-[-1.5%] left-0 z-20 h-[103%] w-full"
+    />
+  );
+});
+
 interface MushafPageCardProps {
   pageNumber: number;
   dualPage: boolean;
+  isActive: boolean;
 }
 
-function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
+const MushafPageCard = React.memo(function MushafPageCard({
+  pageNumber,
+  dualPage,
+  isActive,
+}: MushafPageCardProps) {
   const pageResult = useAtomValue(pageAtomFamily(pageNumber));
   const chapters = useAyahStore((s) => s.chapters);
   const parts = useAyahStore((s) => s.parts);
@@ -102,19 +184,53 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
   const renderMode = useAyahStore((s) => s.settings.render_mode);
   const mushafZoom = useAyahStore((s) => s.settings.mushaf_zoom || 1);
   const coloredChapterHeaders = useAyahStore((s) => s.coloredChapterHeaders);
-  const selectedVerse = useAyahStore((s) => s.selectedVerse);
-  const playingVerseId = useAyahStore((s) => s.playingVerseId);
+  // Offscreen mounted pages return null for volatile selection/playback state so they never re-render
+  const selectedVerseId = useAyahStore((s) =>
+    isActive ? (s.selectedVerse?.verse_id ?? null) : null
+  );
+  const playingVerseId = useAyahStore((s) =>
+    isActive ? s.playingVerseId : null
+  );
   const bookmarks = useAyahStore((s) => s.bookmarks);
   const selectVerse = useAyahStore((s) => s.selectVerse);
   const openVerseContextMenu = useAyahStore((s) => s.openVerseContextMenu);
   const resolvedTheme = useResolvedTheme(theme);
 
   const gridRef = React.useRef<HTMLDivElement>(null);
+  const hoveredNodesRef = React.useRef<Element[]>([]);
+  const hoveredVerseIdRef = React.useRef<number | null>(null);
   const longPressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressOriginRef = React.useRef<{ x: number; y: number } | null>(null);
   const suppressVerseClickUntilRef = React.useRef(0);
-  const [lineHeightPx, setLineHeightPx] = React.useState(38);
-  const [hoveredVerseId, setHoveredVerseId] = React.useState<number | null>(null);
+
+  const clearDomHover = React.useCallback(() => {
+    for (const el of hoveredNodesRef.current) {
+      el.classList.remove("mushaf-hl-hover");
+    }
+    hoveredNodesRef.current = [];
+    hoveredVerseIdRef.current = null;
+  }, []);
+
+  const setDomHover = React.useCallback(
+    (verseId: number | null) => {
+      if (hoveredVerseIdRef.current === verseId) return;
+      clearDomHover();
+      if (verseId == null || !gridRef.current) return;
+      const nodes = Array.from(
+        gridRef.current.querySelectorAll(`[data-verse-id="${verseId}"]`)
+      );
+      for (const el of nodes) {
+        el.classList.add("mushaf-hl-hover");
+      }
+      hoveredNodesRef.current = nodes;
+      hoveredVerseIdRef.current = verseId;
+    },
+    [clearDomHover]
+  );
+
+  React.useEffect(() => {
+    if (!isActive) clearDomHover();
+  }, [isActive, clearDomHover]);
 
   const cancelLongPress = React.useCallback(() => {
     if (longPressTimerRef.current) {
@@ -126,65 +242,175 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
 
   React.useEffect(() => cancelLongPress, [cancelLongPress]);
 
-  const startLongPress = (v: Verse, e: React.TouchEvent) => {
-    if (e.touches.length !== 1) {
+  const startLongPress = React.useCallback(
+    (v: Verse, e: React.TouchEvent) => {
+      if (e.touches.length !== 1) {
+        cancelLongPress();
+        return;
+      }
+      const t = e.touches[0];
+      const x = t.clientX;
+      const y = t.clientY;
       cancelLongPress();
-      return;
-    }
-    const t = e.touches[0];
-    const x = t.clientX;
-    const y = t.clientY;
-    cancelLongPress();
-    longPressOriginRef.current = { x, y };
-    longPressTimerRef.current = setTimeout(() => {
-      longPressTimerRef.current = null;
-      longPressOriginRef.current = null;
-      suppressVerseClickUntilRef.current = performance.now() + 350;
-      openVerseContextMenu(v, x, y);
-    }, 420);
-  };
+      longPressOriginRef.current = { x, y };
+      longPressTimerRef.current = setTimeout(() => {
+        longPressTimerRef.current = null;
+        longPressOriginRef.current = null;
+        suppressVerseClickUntilRef.current = performance.now() + 350;
+        openVerseContextMenu(v, x, y);
+      }, 420);
+    },
+    [cancelLongPress, openVerseContextMenu]
+  );
 
-  const moveLongPress = (e: React.TouchEvent) => {
-    const origin = longPressOriginRef.current;
-    if (!origin || e.touches.length !== 1) return;
-    const t = e.touches[0];
-    if (Math.hypot(t.clientX - origin.x, t.clientY - origin.y) > 10) {
-      cancelLongPress();
-    }
-  };
+  const moveLongPress = React.useCallback(
+    (e: React.TouchEvent) => {
+      const origin = longPressOriginRef.current;
+      if (!origin || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (Math.hypot(t.clientX - origin.x, t.clientY - origin.y) > 10) {
+        cancelLongPress();
+      }
+    },
+    [cancelLongPress]
+  );
 
   const baseWidthPx = dualPage ? 480 : 580;
   const targetWidthPx = Math.round(baseWidthPx * mushafZoom);
+  const bucketWidth = quantizeMushafWidth(targetWidthPx);
 
+  // Check shared synchronous page cache first so preloaded pages render on frame 0 without skeleton flash
   const pageData: MushafPageData | null = AsyncResult.isSuccess(pageResult)
     ? pageResult.value
-    : null;
+    : getCachedPageSync(pageNumber) ?? null;
 
-  React.useEffect(() => {
-    const el = gridRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const lh = entry.contentRect.height / 15;
-        if (lh > 6) {
-          setLineHeightPx((prev) => (Math.abs(prev - lh) > 0.5 ? lh : prev));
-        }
+  const chapterByNumMap = React.useMemo(() => {
+    const m = new Map<number, (typeof chapters)[number]>();
+    for (const c of chapters) m.set(c.number, c);
+    return m;
+  }, [chapters]);
+
+  const favoriteIds = React.useMemo(
+    () => new Set(favorites.map((f) => f.favorite.ayah_id)),
+    [favorites]
+  );
+
+  const bmByVerse = React.useMemo(() => {
+    const m = new Map<number, string>();
+    for (const bm of bookmarks) {
+      if (bm.page_number === pageNumber) {
+        m.set(bm.verse_id, bm.color);
       }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [pageData?.info.number, renderMode]);
+    }
+    return m;
+  }, [bookmarks, pageNumber]);
 
-  if (!pageData) {
+  const indexed = React.useMemo(() => {
+    if (!pageData) return null;
+
+    const versesById = new Map<number, Verse>();
+    const chapterNumbersWithVerses = new Set<number>();
+    const markersByLine: Verse[][] = Array.from({ length: 15 }, () => []);
+    for (const v of pageData.verses) {
+      versesById.set(v.verse_id, v);
+      chapterNumbersWithVerses.add(v.chapter_number);
+      if (
+        v.marker_line != null &&
+        v.marker_line >= 0 &&
+        v.marker_line < 15 &&
+        v.marker_code_point &&
+        v.marker_x != null &&
+        v.marker_y != null
+      ) {
+        markersByLine[v.marker_line].push(v);
+      }
+    }
+
+    const highlightsByLine: VerseHighlight[][] = Array.from({ length: 15 }, () => []);
+    for (const hl of pageData.highlights) {
+      if (hl.line >= 0 && hl.line < 15) {
+        highlightsByLine[hl.line].push(hl);
+      }
+    }
+
+    const headersByLine: ChapterHeader[][] = Array.from({ length: 15 }, () => []);
+    for (const ch of pageData.chapter_headers) {
+      if (ch.line >= 0 && ch.line < 15) {
+        headersByLine[ch.line].push(ch);
+      }
+    }
+
+    const pageChaptersByNum = new Map<number, (typeof pageData.chapters)[number]>();
+    for (const c of pageData.chapters) pageChaptersByNum.set(c.number, c);
+
+    const coloredHeaderLines = new Map<number, string>();
+    const lines: IndexedLineData[] = Array.from({ length: 15 }, (_, lineIdx) => {
+      const lineHls = highlightsByLine[lineIdx];
+      const activeHeader =
+        lineHls.length === 0
+          ? headersByLine[lineIdx].find((h) =>
+              chapterNumbersWithVerses.has(h.chapter_number)
+            ) ?? null
+          : null;
+
+      const headerChapter = activeHeader
+        ? chapterByNumMap.get(activeHeader.chapter_number) ??
+          pageChaptersByNum.get(activeHeader.chapter_number) ??
+          null
+        : null;
+
+      const headerColor =
+        coloredChapterHeaders && headerChapter
+          ? headerChapter.is_meccan
+            ? CHAPTER_REVELATION_COLORS.meccan
+            : CHAPTER_REVELATION_COLORS.medinan
+          : null;
+
+      if (activeHeader && headerColor) {
+        coloredHeaderLines.set(lineIdx, headerColor);
+      }
+
+      return {
+        lineIdx,
+        highlights: lineHls,
+        activeHeader,
+        headerColor,
+        markers: markersByLine[lineIdx],
+      };
+    });
+
+    const rawStar = QUARTER_STAR_BY_PAGE[String(pageData.info.number)] ?? null;
+    const quarterStar =
+      rawStar && !coloredHeaderLines.has(rawStar.line)
+        ? {
+            line: rawStar.line,
+            left: rawStar.left,
+            top: rawStar.top,
+            right: rawStar.right,
+            bottom: rawStar.bottom,
+            hizbFraction: rawStar.hizbFraction,
+            color: QUARTER_FRACTION_COLORS[rawStar.hizbFraction] ?? "#2e9e62",
+          }
+        : null;
+
+    return {
+      versesById,
+      lines,
+      coloredHeaderLines,
+      quarterStar,
+    };
+  }, [pageData, chapterByNumMap, coloredChapterHeaders]);
+
+  if (!pageData || !indexed) {
     return <MushafPageSkeleton widthPx={targetWidthPx} />;
   }
 
   const isDark = resolvedTheme === "dark" || resolvedTheme === "darker_night";
+  const inkColor = THEME_INK_COLORS[resolvedTheme];
   const verseMarkerImg = isDark ? verseMarkerDark : verseMarkerLight;
   const pageMarkerImg = isDark ? pageMarkerDark : pageMarkerLight;
   const chapterHeaderImg = isDark ? chapterHeaderDark : chapterHeaderLight;
 
-  const baseUrl = assetBaseUrl();
   const writtenJuz =
     parts.find((p) => p.number === pageData.info.part_number)?.arabic_title ??
     `الجزء ${toAr(pageData.info.part_number)}`;
@@ -194,17 +420,6 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
     pageData.info.quarter_id != null
       ? quarters.find((q) => q.identifier === pageData.info.quarter_id) ?? null
       : null;
-  const pageQuarterStar = QUARTER_STAR_BY_PAGE[String(pageData.info.number)] ?? null;
-
-  const favoriteIds = new Set(favorites.map((f) => f.favorite.ayah_id));
-  const bmByVerse = new Map<number, string>();
-  for (const bm of bookmarks) {
-    if (bm.page_number === pageData.info.number) {
-      bmByVerse.set(bm.verse_id, bm.color);
-    }
-  }
-
-  const chapterByNum = (num: number) => chapters.find((c) => c.number === num);
 
   return (
     <article
@@ -241,296 +456,188 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
 
       {renderMode === "mushaf_images" ? (
         <div
-          key={pageData.info.number}
           ref={gridRef}
-          className="page-fade-in relative grid w-full select-none grid-rows-15 py-1"
-          style={{ aspectRatio: "1440 / 2400" }}
-          onMouseLeave={() => setHoveredVerseId(null)}
+          className="relative my-1 w-full select-none overflow-visible"
+          style={{ aspectRatio: "1440 / 2400", containerType: "inline-size" }}
+          onMouseLeave={clearDomHover}
         >
-          {Array.from({ length: 15 }, (_, lineIdx) => {
-            const lineHls = pageData.highlights.filter((h) => h.line === lineIdx);
-            const lineHeaders = pageData.chapter_headers.filter(
-              (ch) => ch.line === lineIdx
-            );
-            const activeHeader =
-              lineHls.length === 0
-                ? lineHeaders.find((h) =>
-                    pageData.verses.some(
-                      (v) => v.chapter_number === h.chapter_number
-                    )
-                  ) ?? null
-                : null;
-            const headerChapter = activeHeader
-              ? chapterByNum(activeHeader.chapter_number) ??
-                pageData.chapters.find(
-                  (c) => c.number === activeHeader.chapter_number
-                ) ??
-                null
-              : null;
-            const headerColor =
-              coloredChapterHeaders && headerChapter
-                ? headerChapter.is_meccan
-                  ? CHAPTER_REVELATION_COLORS.meccan
-                  : CHAPTER_REVELATION_COLORS.medinan
-                : null;
-            const lineMarkers = pageData.verses.filter(
-              (v) =>
-                v.marker_line === lineIdx &&
-                v.marker_code_point &&
-                v.marker_x != null &&
-                v.marker_y != null
-            );
+          {/* Layer 1: Flattened clickable verse highlight bands (zero per-line wrappers, zero-re-render hover) */}
+          {indexed.lines.map(({ lineIdx, highlights, activeHeader }) => (
+            <React.Fragment key={lineIdx}>
+              {highlights.map((hl, idx) => {
+                const isPlaying = playingVerseId === hl.verse_id;
+                const isSelected = selectedVerseId === hl.verse_id;
+                const bmColor = bmByVerse.get(hl.verse_id);
+                const hlState = isPlaying
+                  ? "playing"
+                  : isSelected
+                    ? "selected"
+                    : bmColor
+                      ? "bookmark"
+                      : "idle";
 
-            return (
-              <div key={lineIdx} className="relative h-full w-full overflow-visible">
-                {/* Clickable verse highlight bands — hovering highlights ALL rows of the verse */}
-                {lineHls.map((hl, idx) => {
-                  const isPlaying = playingVerseId === hl.verse_id;
-                  const isSelected = selectedVerse?.verse_id === hl.verse_id;
-                  const isHovered = hoveredVerseId === hl.verse_id;
-                  const bmColor = bmByVerse.get(hl.verse_id);
-                  return (
-                    <div
-                      key={`${hl.verse_id}-${idx}`}
-                      style={{
-                        left: `${hl.left_x * 100}%`,
-                        width: `${Math.max(0.5, (hl.right_x - hl.left_x) * 100)}%`,
-                      }}
-                      onPointerEnter={(e) => {
-                        if (e.pointerType === "mouse") {
-                          setHoveredVerseId(hl.verse_id);
-                        }
-                      }}
-                      onPointerLeave={(e) => {
-                        if (e.pointerType === "mouse") {
-                          setHoveredVerseId((cur) =>
-                            cur === hl.verse_id ? null : cur
-                          );
-                        }
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (performance.now() < suppressVerseClickUntilRef.current) {
-                          return;
-                        }
-                        const v = pageData.verses.find(
-                          (x) => x.verse_id === hl.verse_id
-                        );
-                        if (v) selectVerse(v);
-                      }}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        const v = pageData.verses.find(
-                          (x) => x.verse_id === hl.verse_id
-                        );
-                        if (v) openVerseContextMenu(v, e.clientX, e.clientY);
-                      }}
-                      onTouchStart={(e) => {
-                        const v = pageData.verses.find(
-                          (x) => x.verse_id === hl.verse_id
-                        );
-                        if (v) startLongPress(v, e);
-                      }}
-                      onTouchMove={moveLongPress}
-                      onTouchEnd={cancelLongPress}
-                      onTouchCancel={cancelLongPress}
-                      className={cn(
-                        "absolute top-[4%] bottom-[4%] z-10 cursor-pointer rounded-md transition-colors",
-                        isPlaying && "bg-[var(--hl-playing)]",
-                        !isPlaying && isSelected && "bg-[var(--hl-selected)]",
-                        !isPlaying &&
-                          !isSelected &&
-                          isHovered &&
-                          "bg-[var(--accent-soft)]",
-                        !isPlaying &&
-                          !isSelected &&
-                          !isHovered &&
-                          bmColor === "blue" &&
-                          "bg-[#0085cc]/25",
-                        !isPlaying &&
-                          !isSelected &&
-                          !isHovered &&
-                          bmColor === "red" &&
-                          "bg-[#d64545]/25",
-                        !isPlaying &&
-                          !isSelected &&
-                          !isHovered &&
-                          bmColor === "green" &&
-                          "bg-[#2e9e62]/25",
-                        !isPlaying &&
-                          !isSelected &&
-                          !isHovered &&
-                          bmColor === "amber" &&
-                          "bg-[#d99b26]/25"
-                      )}
-                    />
-                  );
-                })}
-
-                {/* Authentic Surah Header Ornate Banner Frame (empty header lines only) */}
-                {activeHeader && (
-                  <img
-                    src={chapterHeaderImg}
-                    alt=""
-                    draggable={false}
-                    className="pointer-events-none absolute top-1/2 left-0 z-10 h-[125%] w-full -translate-y-1/2 object-contain opacity-95"
+                return (
+                  <div
+                    key={`${hl.verse_id}-${idx}`}
+                    data-verse-id={hl.verse_id}
+                    data-hl-state={hlState}
+                    style={{
+                      left: `${hl.left_x * 100}%`,
+                      width: `${Math.max(0.5, (hl.right_x - hl.left_x) * 100)}%`,
+                      top: `${((lineIdx + 0.04) / 15) * 100}%`,
+                      height: `${(0.92 / 15) * 100}%`,
+                    }}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === "mouse") {
+                        setDomHover(hl.verse_id);
+                      }
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === "mouse" && hoveredVerseIdRef.current === hl.verse_id) {
+                        clearDomHover();
+                      }
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (performance.now() < suppressVerseClickUntilRef.current) {
+                        return;
+                      }
+                      const v = indexed.versesById.get(hl.verse_id);
+                      if (v) selectVerse(v);
+                    }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const v = indexed.versesById.get(hl.verse_id);
+                      if (v) openVerseContextMenu(v, e.clientX, e.clientY);
+                    }}
+                    onTouchStart={(e) => {
+                      const v = indexed.versesById.get(hl.verse_id);
+                      if (v) startLongPress(v, e);
+                    }}
+                    onTouchMove={moveLongPress}
+                    onTouchEnd={cancelLongPress}
+                    onTouchCancel={cancelLongPress}
+                    className={cn(
+                      "absolute z-10 cursor-pointer rounded-md transition-colors",
+                      isPlaying && "bg-[var(--hl-playing)]",
+                      !isPlaying && isSelected && "bg-[var(--hl-selected)]",
+                      !isPlaying &&
+                        !isSelected &&
+                        bmColor === "blue" &&
+                        "bg-[#0085cc]/25",
+                      !isPlaying &&
+                        !isSelected &&
+                        bmColor === "red" &&
+                        "bg-[#d64545]/25",
+                      !isPlaying &&
+                        !isSelected &&
+                        bmColor === "green" &&
+                        "bg-[#2e9e62]/25",
+                      !isPlaying &&
+                        !isSelected &&
+                        bmColor === "amber" &&
+                        "bg-[#d99b26]/25"
+                    )}
                   />
-                )}
+                );
+              })}
 
-                {/* Native 1440x232 Mushaf line PNG centered in the compact 160px row with exact 1440/232 aspect ratio so percentage overlays (quarter star & verse markers) align 1:1 with PNG pixels */}
-                <div
-                  className="pointer-events-none absolute top-1/2 left-0 z-20 w-full -translate-y-1/2"
-                  style={{ aspectRatio: "1440 / 232" }}
+              {/* Authentic Surah Header Ornate Banner Frame (empty header lines only) */}
+              {activeHeader && (
+                <img
+                  src={chapterHeaderImg}
+                  alt=""
+                  draggable={false}
+                  style={{
+                    top: `${((lineIdx + 0.5) / 15) * 100}%`,
+                    height: `${(1.25 / 15) * 100}%`,
+                  }}
+                  className="pointer-events-none absolute left-0 z-10 w-full -translate-y-1/2 object-contain opacity-95"
+                />
+              )}
+            </React.Fragment>
+          ))}
+
+          {/* Layer 2: Single hardware-composited Mushaf `<canvas>` (all 15 lines + ink tint + quarter star + colored headers) */}
+          <MushafPageCanvas
+            pageNumber={pageData.info.number}
+            bucketWidth={bucketWidth}
+            inkColor={inkColor}
+            coloredHeaderLines={indexed.coloredHeaderLines}
+            quarterStar={indexed.quarterStar}
+            isActive={isActive}
+          />
+
+          {/* Layer 3: Verse Number Rosette Ornaments sized purely with CSS container query units (zero ResizeObserver) */}
+          {indexed.lines.map(({ lineIdx, markers }) =>
+            markers.map((v) => {
+              const isFav = favoriteIds.has(v.verse_id);
+              const topPct =
+                ((lineIdx * 160 - 36 + (v.marker_y ?? 0.5) * 232) / 2400) * 100;
+              return (
+                <span
+                  key={`mk-${v.verse_id}`}
+                  className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center px-[5px]"
+                  style={{
+                    left: `${(v.marker_x ?? 0.5) * 100}%`,
+                    top: `${topPct}%`,
+                    height: "6.9278cqw",
+                  }}
                 >
-                  {(() => {
-                    const lineImgUrl = `${baseUrl}/quran-images/${pageData.info.number}/${lineIdx + 1}.png`;
-                    if (activeHeader && headerColor) {
-                      return (
-                        <div
-                          aria-hidden="true"
-                          data-testid="chapter-title-colored"
-                          className="pointer-events-none h-full w-full"
-                          style={{
-                            backgroundColor: headerColor,
-                            WebkitMaskImage: `url("${lineImgUrl}")`,
-                            maskImage: `url("${lineImgUrl}")`,
-                            WebkitMaskSize: "100% 100%",
-                            maskSize: "100% 100%",
-                            WebkitMaskPosition: "center",
-                            maskPosition: "center",
-                            WebkitMaskRepeat: "no-repeat",
-                            maskRepeat: "no-repeat",
-                          }}
-                        />
-                      );
-                    }
-                    const star =
-                      pageQuarterStar && pageQuarterStar.line === lineIdx
-                        ? pageQuarterStar
-                        : null;
-                    const starColor = star
-                      ? QUARTER_FRACTION_COLORS[star.hizbFraction] ?? "#2e9e62"
-                      : null;
-                    const l = star ? star.left * 100 : 0;
-                    const t = star ? star.top * 100 : 0;
-                    const r = star ? star.right * 100 : 0;
-                    const b = star ? star.bottom * 100 : 0;
-
-                    return (
-                      <>
-                        <img
-                          src={lineImgUrl}
-                          alt=""
-                          draggable={false}
-                          decoding="async"
-                          style={
-                            star
-                              ? {
-                                  clipPath: `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${l}% ${t}%, ${r}% ${t}%, ${r}% ${b}%, ${l}% ${b}%, ${l}% ${t}%)`,
-                                }
-                              : undefined
-                          }
-                          className="mushaf-line-img block h-full w-full"
-                        />
-                        {star && starColor && (
-                          <div
-                            aria-hidden="true"
-                            data-testid="quarter-star-overlay"
-                            data-quarter-fraction={star.hizbFraction}
-                            className="pointer-events-none absolute inset-0"
-                            style={{
-                              backgroundColor: starColor,
-                              clipPath: `inset(${t}% ${100 - r}% ${100 - b}% ${l}%)`,
-                              WebkitMaskImage: `url("${lineImgUrl}")`,
-                              maskImage: `url("${lineImgUrl}")`,
-                              WebkitMaskSize: "100% 100%",
-                              maskSize: "100% 100%",
-                              WebkitMaskPosition: "center",
-                              maskPosition: "center",
-                              WebkitMaskRepeat: "no-repeat",
-                              maskRepeat: "no-repeat",
-                            }}
-                          />
-                        )}
-                      </>
-                    );
-                  })()}
-
-                  {/* Compact Verse Number Rosette Ornament aligned 1:1 with the 1440x232 line image */}
-                  {lineMarkers.map((v) => {
-                    const imgHeightPx = lineHeightPx * (232 / 160);
-                    const markerSize = imgHeightPx * 0.43;
-                    const isFav = favoriteIds.has(v.verse_id);
-                    return (
-                      <span
-                        key={`mk-${v.verse_id}`}
-                        className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center px-[5px]"
+                  <span
+                    className="relative inline-flex items-center justify-center"
+                    style={{
+                      width: "6.9278cqw",
+                      height: "6.9278cqw",
+                    }}
+                  >
+                    <img
+                      src={verseMarkerImg}
+                      alt=""
+                      draggable={false}
+                      className="absolute inset-0 h-full w-full object-contain opacity-90"
+                    />
+                    {isFav ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="relative z-10"
                         style={{
-                          left: `${(v.marker_x ?? 0.5) * 100}%`,
-                          top: `${(v.marker_y ?? 0.5) * 100}%`,
-                          height: `${markerSize}px`,
+                          width: "3.0482cqw",
+                          height: "3.0482cqw",
                         }}
                       >
-                        <span
-                          className="relative inline-flex items-center justify-center"
-                          style={{
-                            width: `${markerSize}px`,
-                            height: `${markerSize}px`,
-                          }}
-                        >
-                          <img
-                            src={verseMarkerImg}
-                            alt=""
-                            draggable={false}
-                            className="absolute inset-0 h-full w-full object-contain opacity-90"
-                          />
-                          {isFav ? (
-                            <svg
-                              viewBox="0 0 24 24"
-                              className="relative z-10"
-                              style={{
-                                width: `${markerSize * 0.44}px`,
-                                height: `${markerSize * 0.44}px`,
-                              }}
-                            >
-                              <path
-                                d="M12 2.4l2.85 5.77 6.37.93-4.61 4.49 1.09 6.35L12 16.94l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93L12 2.4z"
-                                fill="#d96b00"
-                                stroke="#f59e0b"
-                                strokeWidth="1.6"
-                                strokeLinejoin="round"
-                              />
-                            </svg>
-                          ) : (
-                            <span
-                              className="font-numbers relative z-10 whitespace-nowrap leading-none text-[var(--ink-color)]"
-                              style={{ fontSize: `${imgHeightPx * 0.27}px` }}
-                            >
-                              {v.marker_code_point}
-                            </span>
-                          )}
-                        </span>
+                        <path
+                          d="M12 2.4l2.85 5.77 6.37.93-4.61 4.49 1.09 6.35L12 16.94l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93L12 2.4z"
+                          fill="#d96b00"
+                          stroke="#f59e0b"
+                          strokeWidth="1.6"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    ) : (
+                      <span
+                        className="font-numbers relative z-10 whitespace-nowrap leading-none text-[var(--ink-color)]"
+                        style={{ fontSize: "4.35cqw" }}
+                      >
+                        {v.marker_code_point}
                       </span>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+                    )}
+                  </span>
+                </span>
+              );
+            })
+          )}
         </div>
       ) : (
         /* Uthmanic Text Reflow Mode */
-        <div
-          key={pageData.info.number}
-          className="page-fade-in flex flex-col gap-0 py-1"
-        >
+        <div className="flex flex-col gap-0 py-1">
           {pageData.verses.map((v, i) => {
             const showHeader =
               i === 0 || pageData.verses[i - 1].chapter_number !== v.chapter_number;
-            const ch = chapterByNum(v.chapter_number);
+            const ch = chapterByNumMap.get(v.chapter_number);
             const isPlaying = playingVerseId === v.verse_id;
-            const isSelected = selectedVerse?.verse_id === v.verse_id;
+            const isSelected = selectedVerseId === v.verse_id;
 
             return (
               <React.Fragment key={v.verse_id}>
@@ -649,7 +756,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
         )}
       >
         <div
-          data-testid="page-footer-marker"
+          data-testid={isActive ? "page-footer-marker" : undefined}
           className="inline-flex h-8 min-w-20 items-center justify-center gap-2 whitespace-nowrap px-1 opacity-95"
           style={{
             borderStyle: "solid",
@@ -669,7 +776,7 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
                 className="h-3.5 w-px bg-[var(--text-muted)]/40"
               />
               <span
-                data-testid="page-footer-quarter"
+                data-testid={isActive ? "page-footer-quarter" : undefined}
                 className="text-[0.76rem] font-medium leading-none text-[var(--text)]"
               >
                 {formatQuarterShort(
@@ -683,6 +790,12 @@ function MushafPageCard({ pageNumber, dualPage }: MushafPageCardProps) {
       </div>
     </article>
   );
+});
+
+interface SpreadSpec {
+  rightNum: number;
+  leftNum: number | null;
+  isActive: boolean;
 }
 
 interface MushafViewProps {
@@ -699,10 +812,33 @@ export function MushafView({
   onBackgroundClick,
 }: MushafViewProps) {
   const dualPage = useAyahStore((s) => s.settings.dual_page);
+  const mushafZoom = useAyahStore((s) => s.settings.mushaf_zoom || 1);
+  const renderMode = useAyahStore((s) => s.settings.render_mode);
   const selectVerse = useAyahStore((s) => s.selectVerse);
+
+  const step = dualPage ? 2 : 1;
   const rightNum =
     dualPage && pageNumber % 2 === 0 ? Math.max(1, pageNumber - 1) : pageNumber;
   const leftNum = dualPage && rightNum < 604 ? rightNum + 1 : null;
+
+  // Build sliding window of mounted spreads [prev, current, next] (mirrors Android's ViewPager2)
+  const spreads = React.useMemo<SpreadSpec[]>(() => {
+    const list: SpreadSpec[] = [];
+    const seen = new Set<number>();
+
+    const addSpread = (r: number, isActive: boolean) => {
+      if (r < 1 || r > 604 || seen.has(r)) return;
+      seen.add(r);
+      const l = dualPage && r < 604 ? r + 1 : null;
+      list.push({ rightNum: r, leftNum: l, isActive });
+    };
+
+    if (rightNum - step >= 1) addSpread(rightNum - step, false);
+    addSpread(rightNum, true);
+    if (rightNum + step <= 604) addSpread(rightNum + step, false);
+
+    return list;
+  }, [rightNum, step, dualPage]);
 
   // Touch swipe state for RTL Mushaf page turning
   const touchStartRef = React.useRef<{
@@ -715,16 +851,30 @@ export function MushafView({
   const [dragOffsetX, setDragOffsetX] = React.useState(0);
   const [isDragging, setIsDragging] = React.useState(false);
 
+  // Batch-preload metadata (1 IPC call) & pre-decode line bitmaps for nearby spreads
   React.useEffect(() => {
+    const baseWidthPx = dualPage ? 480 : 580;
+    const bucketWidth = quantizeMushafWidth(Math.round(baseWidthPx * mushafZoom));
+
+    // Preload ±1 and ±2 spreads (skipping pages already displayed in the active spread)
+    const candidatePages: number[] = [];
+    for (const offset of [step, -step, step * 2, -step * 2]) {
+      const r = rightNum + offset;
+      if (r >= 1 && r <= 604) candidatePages.push(r);
+      if (dualPage && r >= 1 && r < 604) candidatePages.push(r + 1);
+    }
+
     const timer = setTimeout(() => {
-      preloadMushafPage(rightNum + 1);
-      preloadMushafPage(rightNum + 2);
-      preloadMushafPage(rightNum + 3);
-      preloadMushafPage(rightNum - 1);
-      preloadMushafPage(rightNum - 2);
-    }, 60);
+      void preloadPagesData(candidatePages);
+      if (renderMode === "mushaf_images") {
+        for (const p of candidatePages) {
+          preloadPageLines(p, bucketWidth);
+        }
+      }
+    }, 35);
+
     return () => clearTimeout(timer);
-  }, [rightNum]);
+  }, [rightNum, dualPage, step, mushafZoom, renderMode]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     if (e.touches.length !== 1) {
@@ -814,17 +964,46 @@ export function MushafView({
       }}
       className="flex min-h-0 min-w-0 flex-1 touch-pan-y flex-col overflow-y-auto overflow-x-hidden px-3 py-2.5 sm:px-6 sm:py-3.5"
     >
-      <div
-        style={{
-          transform: dragOffsetX !== 0 ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
-        }}
-        className={cn(
-          "my-auto flex w-full shrink-0 flex-wrap items-start justify-center gap-5",
-          !isDragging && "transition-transform duration-200 ease-out"
-        )}
-      >
-        <MushafPageCard pageNumber={rightNum} dualPage={dualPage} />
-        {leftNum && <MushafPageCard pageNumber={leftNum} dualPage={dualPage} />}
+      <div className="relative my-auto w-full shrink-0">
+        {spreads.map((sp) => (
+          <div
+            key={`${dualPage ? "d" : "s"}-${sp.rightNum}`}
+            aria-hidden={!sp.isActive}
+            inert={!sp.isActive ? true : undefined}
+            style={
+              sp.isActive
+                ? {
+                    transform:
+                      dragOffsetX !== 0
+                        ? `translate3d(${dragOffsetX}px, 0, 0)`
+                        : undefined,
+                  }
+                : { contain: "layout style" }
+            }
+            className={cn(
+              "flex w-full shrink-0 flex-wrap items-start justify-center gap-5",
+              sp.isActive
+                ? cn(
+                    "relative z-10",
+                    !isDragging && "transition-transform duration-200 ease-out"
+                  )
+                : "pointer-events-none invisible absolute top-0 right-0 left-0 z-0 opacity-0"
+            )}
+          >
+            <MushafPageCard
+              pageNumber={sp.rightNum}
+              dualPage={dualPage}
+              isActive={sp.isActive}
+            />
+            {sp.leftNum && (
+              <MushafPageCard
+                pageNumber={sp.leftNum}
+                dualPage={dualPage}
+                isActive={sp.isActive}
+              />
+            )}
+          </div>
+        ))}
       </div>
     </section>
   );

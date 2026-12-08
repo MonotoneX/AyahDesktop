@@ -3,10 +3,10 @@ import * as Atom from "effect/reactivity/Atom";
 import {
   type BookEntry,
   type BootstrapPayload,
-  type MushafPageData,
   type SearchResult,
   tauriInvoke,
 } from "@/lib/tauri";
+import { getPageData } from "@/lib/pageCache";
 
 /** Effect atom that loads initial app bootstrap payload from Rust/Tauri. */
 export const bootstrapAtom = Atom.make(
@@ -16,11 +16,11 @@ export const bootstrapAtom = Atom.make(
   })
 );
 
-/** Memoized Effect atom family for Mushaf pages (1..=604). */
+/** Memoized Effect atom family for Mushaf pages (1..=604), backed by shared LRU pageCache. */
 export const pageAtomFamily = Atom.family((pageNumber: number) =>
   Atom.make(
     Effect.tryPromise({
-      try: () => tauriInvoke<MushafPageData>("get_page", { pageNumber }),
+      try: () => getPageData(pageNumber),
       catch: (err) => new Error(String(err)),
     })
   )
