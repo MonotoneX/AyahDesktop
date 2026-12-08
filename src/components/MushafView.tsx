@@ -549,8 +549,9 @@ const MushafPageCard = React.memo(function MushafPageCard({
                   src={chapterHeaderImg}
                   alt=""
                   draggable={false}
+                  data-testid={isActive ? `chapter-header-${activeHeader.chapter_number}` : undefined}
                   style={{
-                    top: `${((lineIdx + 0.5) / 15) * 100}%`,
+                    top: `${((lineIdx * 160 - 36 + (activeHeader.center_y ?? 0.5) * 232) / 2400) * 100}%`,
                     height: `${(1.25 / 15) * 100}%`,
                   }}
                   className="pointer-events-none absolute left-0 z-10 w-full -translate-y-1/2 object-contain opacity-95"

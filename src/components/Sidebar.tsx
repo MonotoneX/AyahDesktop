@@ -67,6 +67,48 @@ export const Sidebar = React.memo(function Sidebar({
     ? searchResult.value
     : [];
 
+  const [clickedChapter, setClickedChapter] = React.useState<{
+    chapterNumber: number;
+    page: number;
+  } | null>(null);
+  const prevPageRef = React.useRef(currentPage);
+  const prevSelectedVerseIdRef = React.useRef<number | null>(
+    selectedVerse?.verse_id ?? null
+  );
+
+  React.useEffect(() => {
+    if (prevPageRef.current !== currentPage) {
+      prevPageRef.current = currentPage;
+      setClickedChapter((prev) =>
+        prev && prev.page !== currentPage ? null : prev
+      );
+    }
+  }, [currentPage]);
+
+  React.useEffect(() => {
+    const nextVerseId = selectedVerse?.verse_id ?? null;
+    if (prevSelectedVerseIdRef.current !== nextVerseId) {
+      prevSelectedVerseIdRef.current = nextVerseId;
+      if (selectedVerse && selectedVerse.page_number === currentPage) {
+        setClickedChapter((prev) =>
+          prev && prev.chapterNumber !== selectedVerse.chapter_number
+            ? null
+            : prev
+        );
+      }
+    }
+  }, [selectedVerse, currentPage]);
+
+  const activeChapters = React.useMemo(() => {
+    if (clickedChapter && clickedChapter.page === currentPage) {
+      return [clickedChapter.chapterNumber];
+    }
+    if (selectedVerse && selectedVerse.page_number === currentPage) {
+      return [selectedVerse.chapter_number];
+    }
+    return currentPageChapters;
+  }, [clickedChapter, currentPage, selectedVerse, currentPageChapters]);
+
   const chapterName = (num: number) =>
     chapters.find((c) => c.number === num)?.arabic_title ?? "";
 
@@ -91,12 +133,17 @@ export const Sidebar = React.memo(function Sidebar({
   };
 
   const renderSuraItem = (ch: Chapter) => {
-    const isCurrent = currentPageChapters.includes(ch.number);
+    const isCurrent = activeChapters.includes(ch.number);
     return (
       <button
         key={ch.number}
         type="button"
-        onClick={() => onGoToPage(ch.start_page)}
+        data-chapter-number={ch.number}
+        aria-current={isCurrent ? "true" : undefined}
+        onClick={() => {
+          setClickedChapter({ chapterNumber: ch.number, page: ch.start_page });
+          onGoToPage(ch.start_page);
+        }}
         className={cn(
           "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-transparent px-3 py-2.5 text-right transition-colors hover:bg-[var(--surface-alt)]",
           isCurrent && "border-[var(--accent)] bg-[var(--accent-soft)]"
