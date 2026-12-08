@@ -72,14 +72,14 @@ export function Select({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] px-3 text-right text-[0.88rem] font-medium text-[var(--text)] hover:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] cursor-pointer transition-colors"
+        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-(--border) bg-(--surface-alt) px-3 text-right text-[0.88rem] font-medium text-(--text) hover:border-(--accent) focus:outline-none focus:ring-2 focus:ring-(--accent-soft) cursor-pointer transition-colors"
       >
         <span className="truncate">
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
           className={cn(
-            "h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform",
+            "h-4 w-4 shrink-0 text-(--text-muted) transition-transform",
             open && "rotate-180"
           )}
         />
@@ -88,27 +88,27 @@ export function Select({
       {open && (
         <div
           className={cn(
-            "absolute right-0 left-0 z-50 flex max-h-72 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--popover)] text-[var(--text)] shadow-xl",
+            "absolute right-0 left-0 z-50 flex max-h-72 flex-col overflow-hidden rounded-xl border border-(--border) bg-(--popover) text-(--text) shadow-xl",
             direction === "up" ? "bottom-full mb-1.5" : "top-full mt-1.5"
           )}
         >
           {searchable && (
-            <div className="relative border-b border-[var(--border)] p-2">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+            <div className="relative border-b border-(--border) p-2">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-(--text-muted)" />
               <input
                 type="text"
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface-alt)] pr-2.5 pl-8 text-[0.84rem] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                className="h-8 w-full rounded-md border border-(--border) bg-(--surface-alt) pr-2.5 pl-8 text-[0.84rem] text-(--text) placeholder:text-(--text-muted) focus:border-(--accent) focus:outline-none"
               />
             </div>
           )}
 
           <div className="overflow-y-auto p-1">
             {filtered.length === 0 ? (
-              <div className="py-4 text-center text-[0.84rem] text-[var(--text-muted)]">
+              <div className="py-4 text-center text-[0.84rem] text-(--text-muted)">
                 لا توجد نتائج
               </div>
             ) : (
@@ -121,8 +121,8 @@ export function Select({
                     {showGroupHeader && (
                       <div
                         className={cn(
-                          "px-2.5 pt-2 pb-1 text-[0.74rem] font-bold text-[var(--accent)]",
-                          idx > 0 && "mt-1 border-t border-[var(--border)]"
+                          "px-2.5 pt-2 pb-1 text-[0.74rem] font-bold text-(--accent)",
+                          idx > 0 && "mt-1 border-t border-(--border)"
                         )}
                       >
                         {opt.group}
@@ -138,26 +138,26 @@ export function Select({
                       className={cn(
                         "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-right text-[0.86rem] transition-colors cursor-pointer",
                         isSelected
-                          ? "bg-[var(--accent-soft)] text-[var(--accent)] font-semibold"
-                          : "text-[var(--text)] hover:bg-[var(--surface-alt)]"
+                          ? "bg-(--accent-soft) text-(--accent) font-semibold"
+                          : "text-(--text) hover:bg-(--surface-alt)"
                       )}
                     >
                       <div className="flex min-w-0 flex-col">
                         <span className="truncate">{opt.label}</span>
                         {opt.sublabel && (
-                          <span className="truncate text-[0.76rem] text-[var(--text-muted)]">
+                          <span className="truncate text-[0.76rem] text-(--text-muted)">
                             {opt.sublabel}
                           </span>
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {opt.badge && (
-                          <span className="rounded-md bg-[var(--surface-alt)] px-1.5 py-0.5 text-[0.72rem] text-[var(--text-muted)]">
+                          <span className="rounded-md bg-(--surface-alt) px-1.5 py-0.5 text-[0.72rem] text-(--text-muted)">
                             {opt.badge}
                           </span>
                         )}
                         {isSelected && (
-                          <Check className="h-4 w-4 text-[var(--accent)]" />
+                          <Check className="h-4 w-4 text-(--accent)" />
                         )}
                       </div>
                     </button>

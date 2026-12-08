@@ -65,12 +65,12 @@ function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
   return (
     <article
       style={{ width: `min(${widthPx}px, 100%)` }}
-      className="flex shrink-0 flex-col rounded-2xl border border-[var(--page-frame)] bg-[var(--page-bg)] px-6 py-2.5 shadow-lg"
+      className="flex shrink-0 flex-col rounded-2xl border border-(--page-frame) bg-(--page-bg) px-6 py-2.5 shadow-lg"
     >
       {/* Header skeleton */}
-      <div className="mb-1.5 flex items-center justify-between border-b border-[var(--border)] px-1 pb-1.5">
-        <div className="h-4 w-24 animate-pulse rounded bg-[var(--border)]/60" />
-        <div className="h-4 w-28 animate-pulse rounded bg-[var(--border)]/60" />
+      <div className="mb-1.5 flex items-center justify-between border-b border-(--border) px-1 pb-1.5">
+        <div className="h-4 w-24 animate-pulse rounded bg-(--border)/60" />
+        <div className="h-4 w-28 animate-pulse rounded bg-(--border)/60" />
       </div>
 
       {/* 15-line Mushaf skeleton matching compact 1440 / 2400 page ratio */}
@@ -81,7 +81,7 @@ function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
         {Array.from({ length: 15 }, (_, idx) => (
           <div key={idx} className="flex items-center justify-center px-2">
             <div
-              className="h-[58%] animate-pulse rounded-md bg-[var(--border)]/45"
+              className="h-[58%] animate-pulse rounded-md bg-(--border)/45"
               style={{ width: idx === 0 || idx === 14 ? "76%" : "96%" }}
             />
           </div>
@@ -89,8 +89,8 @@ function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
       </div>
 
       {/* Footer skeleton */}
-      <div className="mt-1.5 flex items-center justify-center border-t border-[var(--border)] pt-1.5">
-        <div className="h-7 w-20 animate-pulse rounded-full bg-[var(--border)]/50" />
+      <div className="mt-1.5 flex items-center justify-center border-t border-(--border) pt-1.5">
+        <div className="h-7 w-20 animate-pulse rounded-full bg-(--border)/50" />
       </div>
     </article>
   );
@@ -428,12 +428,12 @@ const MushafPageCard = React.memo(function MushafPageCard({
           ? { width: `min(${targetWidthPx}px, 100%)` }
           : { width: `min(${Math.round(740 * mushafZoom)}px, 100%)` }
       }
-      className="flex shrink-0 flex-col rounded-2xl border border-[var(--page-frame)] bg-[var(--page-bg)] px-6 py-2.5 shadow-lg"
+      className="flex shrink-0 flex-col rounded-2xl border border-(--page-frame) bg-(--page-bg) px-6 py-2.5 shadow-lg"
     >
       {/* Top Page Header (RTL: Juz written title on RIGHT, Chapter name on LEFT) */}
-      <div className="mb-1.5 flex items-center justify-between border-b border-[var(--border)] px-1 pb-1.5 text-[0.86rem]">
-        <span className="text-[var(--text-muted)]">{writtenJuz}</span>
-        <span className="font-bold text-[var(--accent)]">
+      <div className="mb-1.5 flex items-center justify-between border-b border-(--border) px-1 pb-1.5 text-[0.86rem]">
+        <span className="text-(--text-muted)">{writtenJuz}</span>
+        <span className="font-bold text-(--accent)">
           {pageData.chapters.map((c, idx) => {
             const chColor = coloredChapterHeaders
               ? c.is_meccan
@@ -443,7 +443,7 @@ const MushafPageCard = React.memo(function MushafPageCard({
             return (
               <React.Fragment key={c.number}>
                 {idx > 0 && (
-                  <span className="mx-1 text-[var(--text-muted)]">•</span>
+                  <span className="mx-1 text-(--text-muted)">•</span>
                 )}
                 <span style={chColor ? { color: chColor } : undefined}>
                   سورة {c.arabic_title}
@@ -520,8 +520,8 @@ const MushafPageCard = React.memo(function MushafPageCard({
                     onTouchCancel={cancelLongPress}
                     className={cn(
                       "absolute z-10 cursor-pointer rounded-md transition-colors",
-                      isPlaying && "bg-[var(--hl-playing)]",
-                      !isPlaying && isSelected && "bg-[var(--hl-selected)]",
+                      isPlaying && "bg-(--hl-playing)",
+                      !isPlaying && isSelected && "bg-(--hl-selected)",
                       !isPlaying &&
                         !isSelected &&
                         bmColor === "blue" &&
@@ -618,7 +618,7 @@ const MushafPageCard = React.memo(function MushafPageCard({
                       </svg>
                     ) : (
                       <span
-                        className="font-numbers relative z-10 whitespace-nowrap leading-none text-[var(--ink-color)]"
+                        className="font-numbers relative z-10 whitespace-nowrap leading-none text-(--ink-color)"
                         style={{ fontSize: "4.35cqw" }}
                       >
                         {v.marker_code_point}
@@ -666,7 +666,7 @@ const MushafPageCard = React.memo(function MushafPageCard({
                     className={cn(
                       "my-1 rounded-xl border border-transparent py-1.5 text-center text-[1.1rem] font-bold",
                       !coloredChapterHeaders &&
-                        "bg-[var(--accent-soft)] text-[var(--accent)]"
+                        "bg-(--accent-soft) text-(--accent)"
                     )}
                   >
                     سورة {ch.arabic_title}
@@ -692,11 +692,11 @@ const MushafPageCard = React.memo(function MushafPageCard({
                   onTouchCancel={cancelLongPress}
                   style={{ fontSize: "calc(25px * var(--font-scale))" }}
                   className={cn(
-                    "font-quran w-full cursor-pointer rounded-lg border border-transparent px-3 py-0.5 text-right leading-[1.7] text-[var(--text)] transition-colors hover:bg-[var(--surface-alt)]",
-                    isPlaying && "border-[var(--accent)] bg-[var(--hl-playing)]",
+                    "font-quran w-full cursor-pointer rounded-lg border border-transparent px-3 py-0.5 text-right leading-[1.7] text-(--text) transition-colors hover:bg-(--surface-alt)",
+                    isPlaying && "border-(--accent) bg-(--hl-playing)",
                     !isPlaying &&
                       isSelected &&
-                      "border-[var(--accent)] bg-[var(--hl-selected)]"
+                      "border-(--accent) bg-(--hl-selected)"
                   )}
                 >
                   {(() => {
@@ -736,7 +736,7 @@ const MushafPageCard = React.memo(function MushafPageCard({
                         ) : (
                           v.uthmanic_hafs_text
                         )}{" "}
-                        <span className="text-[0.75em] text-[var(--accent)]">
+                        <span className="text-[0.75em] text-(--accent)">
                           ﴿{toAr(v.verse_number)}﴾
                         </span>
                       </>
@@ -752,7 +752,7 @@ const MushafPageCard = React.memo(function MushafPageCard({
       {/* Authentic Ornate Page Number Footer: RIGHT for odd pages, LEFT for even pages */}
       <div
         className={cn(
-          "mt-1.5 flex items-center border-t border-[var(--border)] px-1 pt-1.5",
+          "mt-1.5 flex items-center border-t border-(--border) px-1 pt-1.5",
           isOddPage ? "justify-start" : "justify-end"
         )}
       >
@@ -767,18 +767,18 @@ const MushafPageCard = React.memo(function MushafPageCard({
             borderImageRepeat: "stretch",
           }}
         >
-          <span className="text-[0.82rem] font-bold leading-none text-[var(--text)]">
+          <span className="text-[0.82rem] font-bold leading-none text-(--text)">
             {toAr(pageData.info.number)}
           </span>
           {pageQuarter && (
             <>
               <span
                 aria-hidden="true"
-                className="h-3.5 w-px bg-[var(--text-muted)]/40"
+                className="h-3.5 w-px bg-(--text-muted)/40"
               />
               <span
                 data-testid={isActive ? "page-footer-quarter" : undefined}
-                className="text-[0.76rem] font-medium leading-none text-[var(--text)]"
+                className="text-[0.76rem] font-medium leading-none text-(--text)"
               >
                 {formatQuarterShort(
                   pageQuarter.hizb_number,

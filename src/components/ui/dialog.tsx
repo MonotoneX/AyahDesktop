@@ -52,13 +52,13 @@ export function Dialog({ open, onClose, title, children, className }: DialogProp
         role="dialog"
         aria-modal="true"
         className={cn(
-          "flex max-h-[88vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-2xl transition-all duration-200 ease-out",
+          "flex max-h-[88vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl border border-(--border) bg-(--surface) text-(--text) shadow-2xl transition-all duration-200 ease-out",
           visible ? "scale-100 translate-y-0 opacity-100" : "scale-95 translate-y-2 opacity-0",
           className
         )}
       >
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
-          <h2 className="text-[1.08rem] font-bold text-[var(--accent)]">{title}</h2>
+        <div className="flex items-center justify-between border-b border-(--border) px-5 py-3.5">
+          <h2 className="text-[1.08rem] font-bold text-(--accent)">{title}</h2>
           <Button variant="ghost" size="icon" onClick={onClose} title="إغلاق">
             <X className="h-4 w-4" />
           </Button>

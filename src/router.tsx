@@ -113,7 +113,7 @@ function RootShell() {
 
   if (AsyncResult.isWaiting(bootResult) && !initialized) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg)] text-[1.05rem] text-[var(--text-muted)]">
+      <div className="flex h-screen w-screen items-center justify-center bg-(--bg) text-[1.05rem] text-(--text-muted)">
         جاري تحميل المصحف الشريف...
       </div>
     );
@@ -121,8 +121,8 @@ function RootShell() {
 
   if (startupError) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg)] p-6">
-        <div className="max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-[var(--text)] shadow-lg">
+      <div className="flex h-screen w-screen items-center justify-center bg-(--bg) p-6">
+        <div className="max-w-lg rounded-2xl border border-(--border) bg-(--surface) p-6 text-center text-(--text) shadow-lg">
           {startupError}
         </div>
       </div>
@@ -130,14 +130,14 @@ function RootShell() {
   }
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-(--bg) text-(--text)">
       {renderedToast && (
         <div
           role="status"
           className={
             toast
-              ? "pointer-events-none fixed top-4 left-1/2 z-50 -translate-x-1/2 translate-y-0 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] opacity-100 shadow-xl transition-all duration-250 ease-out"
-              : "pointer-events-none fixed top-4 left-1/2 z-50 -translate-x-1/2 -translate-y-2 rounded-full bg-[var(--accent)] px-5 py-2 text-[0.86rem] font-bold text-[var(--accent-text)] opacity-0 shadow-xl transition-all duration-250 ease-out"
+              ? "pointer-events-none fixed top-4 left-1/2 z-50 -translate-x-1/2 translate-y-0 rounded-full bg-(--accent) px-5 py-2 text-[0.86rem] font-bold text-(--accent-text) opacity-100 shadow-xl transition-all duration-250 ease-out"
+              : "pointer-events-none fixed top-4 left-1/2 z-50 -translate-x-1/2 -translate-y-2 rounded-full bg-(--accent) px-5 py-2 text-[0.86rem] font-bold text-(--accent-text) opacity-0 shadow-xl transition-all duration-250 ease-out"
           }
         >
           {renderedToast}
@@ -201,10 +201,10 @@ function PageSwitcher({
           onChange={(e) => onPageInputChange(e.target.value)}
           onFocus={onInputFocus}
           onBlur={onInputBlur}
-          className="h-7 w-11 rounded-md border border-[var(--border)] bg-[var(--surface-alt)] text-center text-[0.84rem] font-bold focus:border-[var(--accent)] focus:outline-none"
+          className="h-7 w-11 rounded-md border border-(--border) bg-(--surface-alt) text-center text-[0.84rem] font-bold focus:border-(--accent) focus:outline-none"
         />
         {showTotal && (
-          <span className="text-[0.76rem] text-[var(--text-muted)]">
+          <span className="text-[0.76rem] text-(--text-muted)">
             / {toAr(604)}
           </span>
         )}
@@ -475,7 +475,7 @@ function ReaderPage() {
   const hideFloating = autoHideFloatingControls && !floatingVisible;
 
   const sidebarHeader = (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-(--border) px-3 py-2">
       <div className="flex min-w-0 items-center gap-1.5">
         <Button
           variant="ghost"
@@ -487,7 +487,7 @@ function ReaderPage() {
         >
           <PanelRightClose className="h-4 w-4" />
         </Button>
-        <span className="text-[1.2rem] font-extrabold leading-none text-[var(--accent)]">
+        <span className="text-[1.2rem] font-extrabold leading-none text-(--accent)">
           آية
         </span>
       </div>
@@ -533,7 +533,7 @@ function ReaderPage() {
         {hasUpdateBadge && (
           <span
             aria-hidden="true"
-            className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--surface)]"
+            className="absolute top-1 right-1 h-2 w-2 rounded-full bg-(--accent) ring-2 ring-(--surface)"
           />
         )}
       </Button>
@@ -582,7 +582,7 @@ function ReaderPage() {
             onPointerEnter={handleFloatingPointerEnter}
             onPointerLeave={handleFloatingPointerLeave}
             className={cn(
-              "absolute top-3 right-3 z-20 flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/92 p-1 shadow-md backdrop-blur-md transition-[opacity,transform] duration-200 ease-out",
+              "absolute top-3 right-3 z-20 flex items-center gap-1.5 rounded-xl border border-(--border) bg-(--surface)/92 p-1 shadow-md backdrop-blur-md transition-[opacity,transform] duration-200 ease-out",
               hideFloating
                 ? "pointer-events-none -translate-y-2 opacity-0"
                 : "translate-y-0 opacity-100"
@@ -598,7 +598,7 @@ function ReaderPage() {
               <Menu className="h-4 w-4" />
               <span className="hidden sm:inline">الفهرس</span>
             </Button>
-            <div className="h-4 w-px bg-[var(--border)]" aria-hidden="true" />
+            <div className="h-4 w-px bg-(--border)" aria-hidden="true" />
             <PageSwitcher
               pageInput={pageInput}
               onPageInputChange={setPageInput}
@@ -619,7 +619,7 @@ function ReaderPage() {
             onPointerEnter={handleFloatingPointerEnter}
             onPointerLeave={handleFloatingPointerLeave}
             className={cn(
-              "absolute top-3 left-3 z-20 flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)]/92 p-1 shadow-md backdrop-blur-md transition-[opacity,transform] duration-200 ease-out",
+              "absolute top-3 left-3 z-20 flex items-center gap-1 rounded-xl border border-(--border) bg-(--surface)/92 p-1 shadow-md backdrop-blur-md transition-[opacity,transform] duration-200 ease-out",
               hideFloating
                 ? "pointer-events-none -translate-y-2 opacity-0"
                 : "translate-y-0 opacity-100"
@@ -665,7 +665,7 @@ function ReaderPage() {
               {hasUpdateBadge && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--surface)]"
+                  className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-(--accent) ring-2 ring-(--surface)"
                 />
               )}
             </Button>
