@@ -44,7 +44,7 @@ function renderFormattedEntry(entry: BookEntry): React.ReactNode {
         return (
           <span
             key={`${keyPrefix}-q-${i}`}
-            className="font-semibold text-(--accent)"
+            className="font-semibold text-primary"
           >
             {part}
           </span>
@@ -54,7 +54,7 @@ function renderFormattedEntry(entry: BookEntry): React.ReactNode {
         return (
           <span
             key={`${keyPrefix}-fn-${i}`}
-            className="text-[0.86em] text-(--text-muted)"
+            className="text-[0.86em] text-muted-foreground"
           >
             {part}
           </span>
@@ -90,13 +90,13 @@ function renderFormattedEntry(entry: BookEntry): React.ReactNode {
     if (end > start) {
       const slice = text.slice(start, end);
       const cls = cn(
-        e.style === "color" && "font-semibold text-(--accent)",
-        e.style === "bold" && "font-bold text-(--text)",
+        e.style === "color" && "font-semibold text-primary",
+        e.style === "bold" && "font-bold text-foreground",
         e.style === "italic" && "italic",
-        e.style === "muted" && "text-(--text-muted)"
+        e.style === "muted" && "text-muted-foreground"
       );
       nodes.push(
-        <span key={`emp-${i}`} className={cls || "font-semibold text-(--accent)"}>
+        <span key={`emp-${i}`} className={cls || "font-semibold text-primary"}>
           {slice}
         </span>
       );
@@ -232,7 +232,7 @@ export function TafsirPanel({
         }
       }}
       className={cn(
-        "flex h-full w-[405px] max-w-[90vw] shrink-0 flex-col overflow-hidden border-r border-(--border) bg-(--surface) transition-[margin,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
+        "flex h-full w-[405px] max-w-[90vw] shrink-0 flex-col overflow-hidden border-r border-line bg-surface transition-[margin,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
         overlay
           ? cn(
               "absolute top-0 left-0 bottom-0 z-40 shadow-2xl",
@@ -248,7 +248,7 @@ export function TafsirPanel({
       <div className="flex h-full w-[405px] max-w-[90vw] flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between gap-2 px-4 pt-2.5 pb-2">
-          <h2 className="truncate text-[1rem] font-bold text-(--accent)">
+          <h2 className="truncate text-[1rem] font-bold text-primary">
             التفسير والفوائد
           </h2>
           <div className="flex shrink-0 items-center gap-1">
@@ -266,27 +266,27 @@ export function TafsirPanel({
         </div>
 
         {/* Multi-Tafsir Picker & Reorder Drawer */}
-        <div className="border-b border-(--border) px-4 pb-3">
+        <div className="border-b border-line px-4 pb-3">
           <button
             type="button"
             onClick={() => setBooksManagerOpen((v) => !v)}
-            className="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-(--border) bg-(--surface-alt) px-3 text-[0.86rem] font-semibold text-(--text) hover:border-(--accent)"
+            className="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-line bg-surface-muted px-3 text-[0.86rem] font-semibold text-foreground hover:border-primary"
           >
             <span className="flex items-center gap-2 truncate">
-              <Library className="h-4 w-4 text-(--accent)" />
+              <Library className="h-4 w-4 text-primary" />
               <span>التفاسير المختارة ({toAr(activeBookIds.length)})</span>
             </span>
             <ChevronDown
               className={cn(
-                "h-4 w-4 text-(--text-muted) transition-transform",
+                "h-4 w-4 text-muted-foreground transition-transform",
                 booksManagerOpen && "rotate-180"
               )}
             />
           </button>
 
           {booksManagerOpen && (
-            <div className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto rounded-xl border border-(--border) bg-(--popover) p-2.5 shadow-lg">
-              <div className="text-[0.76rem] font-bold text-(--accent)">
+            <div className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto rounded-xl border border-line bg-popover p-2.5 shadow-lg">
+              <div className="text-[0.76rem] font-bold text-primary">
                 ترتيب العرض الحالي:
               </div>
               <div className="flex flex-col gap-1">
@@ -296,9 +296,9 @@ export function TafsirPanel({
                   return (
                     <div
                       key={id}
-                      className="flex items-center justify-between gap-1.5 rounded-lg bg-(--accent-soft) px-2.5 py-1.5 text-[0.82rem]"
+                      className="flex items-center justify-between gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1.5 text-[0.82rem]"
                     >
-                      <span className="truncate font-semibold text-(--text)">
+                      <span className="truncate font-semibold text-foreground">
                         {idx + 1}. {b.title}
                       </span>
                       <div className="flex shrink-0 items-center gap-0.5">
@@ -306,7 +306,7 @@ export function TafsirPanel({
                           type="button"
                           disabled={idx === 0}
                           onClick={() => moveBook(id, -1)}
-                          className="cursor-pointer rounded p-1 text-(--text) hover:bg-(--surface) disabled:opacity-30"
+                          className="cursor-pointer rounded p-1 text-foreground hover:bg-surface disabled:opacity-30"
                           title="تحريك للأعلى"
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
@@ -315,7 +315,7 @@ export function TafsirPanel({
                           type="button"
                           disabled={idx === activeBookIds.length - 1}
                           onClick={() => moveBook(id, 1)}
-                          className="cursor-pointer rounded p-1 text-(--text) hover:bg-(--surface) disabled:opacity-30"
+                          className="cursor-pointer rounded p-1 text-foreground hover:bg-surface disabled:opacity-30"
                           title="تحريك للأسفل"
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
@@ -323,7 +323,7 @@ export function TafsirPanel({
                         <button
                           type="button"
                           onClick={() => toggleBook(id)}
-                          className="cursor-pointer rounded p-1 text-(--text-muted) hover:bg-(--surface) hover:text-(--text)"
+                          className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-surface hover:text-foreground"
                           title="إزالة"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -334,7 +334,7 @@ export function TafsirPanel({
                 })}
               </div>
 
-              <div className="mt-1 border-t border-(--border) pt-2 text-[0.76rem] font-bold text-(--text-muted)">
+              <div className="mt-1 border-t border-line pt-2 text-[0.76rem] font-bold text-muted-foreground">
                 إضافة أو إزالة كتب التفسير:
               </div>
               <div className="flex flex-col gap-1">
@@ -346,18 +346,18 @@ export function TafsirPanel({
                       type="button"
                       onClick={() => toggleBook(b.id)}
                       className={cn(
-                        "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-right text-[0.83rem] transition-colors hover:bg-(--surface-alt)",
-                        selected && "font-semibold text-(--accent)"
+                        "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-right text-[0.83rem] transition-colors hover:bg-surface-muted",
+                        selected && "font-semibold text-primary"
                       )}
                     >
                       <span className="truncate">{b.title}</span>
                       <span className="flex shrink-0 items-center gap-1.5">
                         {!b.available && (
-                          <span className="rounded bg-(--surface-alt) px-1.5 py-0.5 text-[0.7rem] text-(--text-muted)">
+                          <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[0.7rem] text-muted-foreground">
                             تحميل
                           </span>
                         )}
-                        {selected && <Check className="h-3.5 w-3.5 text-(--accent)" />}
+                        {selected && <Check className="h-3.5 w-3.5 text-primary" />}
                       </span>
                     </button>
                   );
@@ -370,20 +370,20 @@ export function TafsirPanel({
         {/* Scrollable Body */}
         <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overflow-x-hidden px-4 py-3.5">
           {selectedVerse && (
-            <div className="flex flex-col gap-1.5 border-b border-(--border)/60 pb-3">
-              <div className="text-center text-[0.78rem] font-bold text-(--accent)">
+            <div className="flex flex-col gap-1.5 border-b border-line/60 pb-3">
+              <div className="text-center text-[0.78rem] font-bold text-primary">
                 سورة {chapterName(selectedVerse.chapter_number)} • آية{" "}
                 {toAr(selectedVerse.verse_number)}
               </div>
               <p
                 dir="rtl"
                 style={{ fontSize: "calc(22px * var(--font-scale))" }}
-                className="font-quran select-text px-2 py-1 text-center leading-[1.9] text-(--text)"
+                className="font-quran select-text px-2 py-1 text-center leading-[1.9] text-foreground"
               >
                 {selectedVerse.hafs_smart_text || (
                   <>
                     {selectedVerse.uthmanic_hafs_text}{" "}
-                    <span className="text-[0.75em] text-(--accent)">
+                    <span className="text-[0.75em] text-primary">
                       ﴿{toAr(selectedVerse.verse_number)}﴾
                     </span>
                   </>
@@ -394,7 +394,7 @@ export function TafsirPanel({
 
           {/* Stacked Multi-Tafsir Cards with Rich Android-Style Formatting & Colouring */}
           {AsyncResult.isWaiting(tafsirResult) ? (
-            <div className="py-8 text-center text-[0.88rem] text-(--text-muted)">
+            <div className="py-8 text-center text-[0.88rem] text-muted-foreground">
               جاري تحميل التفسير...
             </div>
           ) : (
@@ -410,14 +410,14 @@ export function TafsirPanel({
                     className="flex min-w-0 flex-col gap-2"
                   >
                     <div className="flex items-center justify-between px-1">
-                      <h3 className="text-[0.86rem] font-bold text-(--text-muted)">
+                      <h3 className="text-[0.86rem] font-bold text-muted-foreground">
                         {book?.title ?? bookId}
                       </h3>
                     </div>
 
                     {book && !book.available ? (
-                      <div className="flex flex-col items-center gap-2.5 rounded-xl border border-(--border) bg-(--surface-alt) p-4 text-center">
-                        <p className="text-[0.84rem] text-(--text-muted)">
+                      <div className="flex flex-col items-center gap-2.5 rounded-xl border border-line bg-surface-muted p-4 text-center">
+                        <p className="text-[0.84rem] text-muted-foreground">
                           هذا التفسير غير محمّل محليًا بعد.
                         </p>
                         <Button
@@ -434,11 +434,11 @@ export function TafsirPanel({
                         </Button>
                       </div>
                     ) : entries.length === 0 ? (
-                      <div className="rounded-xl border border-(--border) bg-(--surface-alt)/50 p-3.5 text-[0.84rem] text-(--text-muted)">
+                      <div className="rounded-xl border border-line bg-surface-muted/50 p-3.5 text-[0.84rem] text-muted-foreground">
                         اضغط على أي آية لعرض تفسيرها في هذا الكتاب.
                       </div>
                     ) : (
-                      <div className="select-text flex min-w-0 flex-col divide-y divide-(--border)/70 rounded-xl border border-(--border) bg-(--surface-alt)/45 px-4 py-1">
+                      <div className="select-text flex min-w-0 flex-col divide-y divide-line/70 rounded-xl border border-line bg-surface-muted/45 px-4 py-1">
                         {entries.map((entry) => {
                           const isRef = entry.kind === "reference";
                           const isVerse = entry.kind === "verse";
@@ -455,10 +455,10 @@ export function TafsirPanel({
                               }}
                               className={cn(
                                 "whitespace-pre-wrap py-3 leading-[1.9] wrap-anywhere",
-                                isRef && "text-(--text-muted)",
-                                isVerse && "font-semibold text-(--accent)",
-                                isHeading && "font-bold text-(--accent)",
-                                !isRef && !isVerse && !isHeading && "text-(--text)"
+                                isRef && "text-muted-foreground",
+                                isVerse && "font-semibold text-primary",
+                                isHeading && "font-bold text-primary",
+                                !isRef && !isVerse && !isHeading && "text-foreground"
                               )}
                             >
                               {isRef

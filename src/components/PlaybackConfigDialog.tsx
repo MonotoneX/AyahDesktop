@@ -160,9 +160,9 @@ export function PlaybackConfigDialog() {
       <div className="flex items-center justify-between">
         <div>
           <div className="text-[0.9rem] font-bold">{title}</div>
-          <div className="text-[0.76rem] text-(--text-muted)">{subtitle}</div>
+          <div className="text-[0.76rem] text-muted-foreground">{subtitle}</div>
         </div>
-        <span className="rounded-md bg-(--accent-soft) px-2 py-0.5 text-[0.8rem] font-bold text-(--accent)">
+        <span className="rounded-md bg-primary-soft px-2 py-0.5 text-[0.8rem] font-bold text-primary">
           {value === 0 ? "بلا توقف (∞)" : value === 1 ? "بدون تكرار" : `${value} مرات`}
         </span>
       </div>
@@ -175,8 +175,8 @@ export function PlaybackConfigDialog() {
             className={cn(
               "min-w-9 cursor-pointer rounded-lg border px-2.5 py-1.5 text-[0.84rem] font-bold transition-colors",
               value === p.val
-                ? "border-(--accent) bg-(--accent) text-(--accent-text)"
-                : "border-(--border) bg-(--surface) text-(--text) hover:bg-(--surface-alt)"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-line bg-surface text-foreground hover:bg-surface-muted"
             )}
           >
             {p.label}
@@ -208,14 +208,14 @@ export function PlaybackConfigDialog() {
     >
       <div className="flex flex-col gap-5">
         {/* Range Section */}
-        <section className="flex flex-col gap-3 rounded-xl border border-(--border) bg-(--surface-alt)/50 p-3.5">
-          <div className="text-[0.94rem] font-bold text-(--accent)">
+        <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-muted/50 p-3.5">
+          <div className="text-[0.94rem] font-bold text-primary">
             نطاق التلاوة
           </div>
 
           {/* Start Verse */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[0.82rem] font-semibold text-(--text-muted)">
+            <label className="text-[0.82rem] font-semibold text-muted-foreground">
               بداية النطاق
             </label>
             <div className="flex items-center gap-2">
@@ -233,7 +233,7 @@ export function PlaybackConfigDialog() {
                 />
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <span className="text-[0.8rem] text-(--text-muted)">آية</span>
+                <span className="text-[0.8rem] text-muted-foreground">آية</span>
                 <input
                   type="number"
                   min={1}
@@ -244,16 +244,16 @@ export function PlaybackConfigDialog() {
                       Math.max(1, Math.min(startMaxV, parseInt(e.target.value, 10) || 1))
                     )
                   }
-                  className="h-9 w-20 rounded-lg border border-(--border) bg-(--surface) px-2 text-center font-bold focus:border-(--accent) focus:outline-none"
+                  className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-center font-bold focus:border-primary focus:outline-none"
                 />
               </div>
             </div>
           </div>
 
           {/* End Verse */}
-          <div className="flex flex-col gap-1.5 border-t border-(--border) pt-3">
+          <div className="flex flex-col gap-1.5 border-t border-line pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-[0.82rem] font-semibold text-(--text-muted)">
+              <label className="text-[0.82rem] font-semibold text-muted-foreground">
                 نهاية النطاق
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -292,7 +292,7 @@ export function PlaybackConfigDialog() {
                   />
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <span className="text-[0.8rem] text-(--text-muted)">آية</span>
+                  <span className="text-[0.8rem] text-muted-foreground">آية</span>
                   <input
                     type="number"
                     min={1}
@@ -303,12 +303,12 @@ export function PlaybackConfigDialog() {
                         Math.max(1, Math.min(endMaxV, parseInt(e.target.value, 10) || 1))
                       )
                     }
-                    className="h-9 w-20 rounded-lg border border-(--border) bg-(--surface) px-2 text-center font-bold focus:border-(--accent) focus:outline-none"
+                    className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-center font-bold focus:border-primary focus:outline-none"
                   />
                 </div>
               </div>
             ) : (
-              <div className="rounded-lg border border-dashed border-(--border) px-3 py-2 text-[0.82rem] text-(--text-muted)">
+              <div className="rounded-lg border border-dashed border-line px-3 py-2 text-[0.82rem] text-muted-foreground">
                 التلاوة مستمرة بدون تحديد آية نهاية.
               </div>
             )}
@@ -316,8 +316,8 @@ export function PlaybackConfigDialog() {
         </section>
 
         {/* Repeat Section */}
-        <section className="flex flex-col gap-4 rounded-xl border border-(--border) bg-(--surface-alt)/50 p-3.5">
-          <div className="text-[0.94rem] font-bold text-(--accent)">
+        <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface-muted/50 p-3.5">
+          <div className="text-[0.94rem] font-bold text-primary">
             التكرار
           </div>
           {renderRepeatRow(
@@ -326,7 +326,7 @@ export function PlaybackConfigDialog() {
             verseRepeat,
             setVerseRepeat
           )}
-          <div className="border-t border-(--border) pt-3">
+          <div className="border-t border-line pt-3">
             {renderRepeatRow(
               "تكرار النطاق",
               "عدد مرات إعادة النطاق المحدد بالكامل من بدايته إلى نهايته",

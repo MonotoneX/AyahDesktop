@@ -203,11 +203,11 @@ export function VerseContextMenu() {
       role="menu"
       style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-50 flex w-[310px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)] flex-col gap-2.5 overflow-y-auto rounded-2xl border border-(--border) bg-(--popover) p-3 shadow-2xl"
+      className="fixed z-50 flex w-[310px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)] flex-col gap-2.5 overflow-y-auto rounded-2xl border border-line bg-popover p-3 shadow-2xl"
     >
       {/* Top Header: Chapter:Verse + Favorite + Copy/Share */}
-      <div className="flex items-center justify-between gap-2 border-b border-(--border) px-1 pb-2.5">
-        <span className="truncate text-[1.02rem] font-bold text-(--text)">
+      <div className="flex items-center justify-between gap-2 border-b border-line px-1 pb-2.5">
+        <span className="truncate text-[1.02rem] font-bold text-foreground">
           {chapterName(verse.chapter_number)}: {toAr(verse.verse_number)}
         </span>
         <div className="flex shrink-0 items-center gap-1">
@@ -215,7 +215,7 @@ export function VerseContextMenu() {
             type="button"
             onClick={handleToggleFavorite}
             title={isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-(--accent) transition-colors hover:bg-(--surface-alt)"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-primary transition-colors hover:bg-surface-muted"
           >
             <Star className={cn("h-5 w-5", isFav && "fill-current")} />
           </button>
@@ -223,7 +223,7 @@ export function VerseContextMenu() {
             type="button"
             onClick={handleCopyVerse}
             title="نسخ الآية"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-(--accent) transition-colors hover:bg-(--surface-alt)"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-primary transition-colors hover:bg-surface-muted"
           >
             <Copy className="h-4.5 w-4.5" />
           </button>
@@ -231,11 +231,11 @@ export function VerseContextMenu() {
       </div>
 
       {/* Group 1: Bookmarks */}
-      <div className="flex flex-col overflow-hidden rounded-xl bg-(--surface-alt)">
+      <div className="flex flex-col overflow-hidden rounded-xl bg-surface-muted">
         <button
           type="button"
           onClick={() => assignBookmark(primarySlot.color, primarySlot.label)}
-          className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-right transition-colors hover:bg-(--accent-soft)"
+          className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-right transition-colors hover:bg-primary-soft"
         >
           <Bookmark
             className="h-5 w-5 shrink-0"
@@ -245,10 +245,10 @@ export function VerseContextMenu() {
             }}
           />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[0.92rem] font-bold text-(--text)">
+            <span className="text-[0.92rem] font-bold text-foreground">
               {primarySlot.label}
             </span>
-            <span className="truncate text-[0.74rem] text-(--text-muted)">
+            <span className="truncate text-[0.74rem] text-muted-foreground">
               {primaryExisting
                 ? `${chapterName(primaryExisting.chapter_number)}: ${toAr(primaryExisting.verse_number)} - الصفحة ${toAr(primaryExisting.page_number)}`
                 : "غير مرتبط"}
@@ -259,24 +259,24 @@ export function VerseContextMenu() {
         <button
           type="button"
           onClick={() => setOtherBookmarksOpen((v) => !v)}
-          className="flex w-full cursor-pointer items-center justify-between gap-3 border-t border-(--border)/70 px-3.5 py-2.5 text-right transition-colors hover:bg-(--accent-soft)"
+          className="flex w-full cursor-pointer items-center justify-between gap-3 border-t border-line/70 px-3.5 py-2.5 text-right transition-colors hover:bg-primary-soft"
         >
           <span className="flex items-center gap-3">
-            <Bookmark className="h-5 w-5 shrink-0 text-(--accent)" />
-            <span className="text-[0.92rem] font-bold text-(--text)">
+            <Bookmark className="h-5 w-5 shrink-0 text-primary" />
+            <span className="text-[0.92rem] font-bold text-foreground">
               فاصل آخر…
             </span>
           </span>
           <ChevronDown
             className={cn(
-              "h-4 w-4 text-(--text-muted) transition-transform",
+              "h-4 w-4 text-muted-foreground transition-transform",
               otherBookmarksOpen && "rotate-180"
             )}
           />
         </button>
 
         {otherBookmarksOpen && (
-          <div className="flex flex-col border-t border-(--border)/70 bg-(--surface)/70 p-1.5">
+          <div className="flex flex-col border-t border-line/70 bg-surface/70 p-1.5">
             {BOOKMARK_SLOTS.map((slot) => {
               const ex = bookmarks.find((b) => b.color === slot.color);
               return (
@@ -284,17 +284,17 @@ export function VerseContextMenu() {
                   key={slot.color}
                   type="button"
                   onClick={() => assignBookmark(slot.color, slot.label)}
-                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-right transition-colors hover:bg-(--surface-alt)"
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-right transition-colors hover:bg-surface-muted"
                 >
                   <Bookmark
                     className="h-4 w-4 shrink-0"
                     style={{ color: slot.iconColor, fill: slot.iconColor }}
                   />
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-[0.84rem] font-semibold text-(--text)">
+                    <span className="text-[0.84rem] font-semibold text-foreground">
                       {slot.label}
                     </span>
-                    <span className="truncate text-[0.72rem] text-(--text-muted)">
+                    <span className="truncate text-[0.72rem] text-muted-foreground">
                       {ex
                         ? `${chapterName(ex.chapter_number)}: ${toAr(ex.verse_number)} - الصفحة ${toAr(ex.page_number)}`
                         : "غير مرتبط"}
@@ -308,42 +308,42 @@ export function VerseContextMenu() {
       </div>
 
       {/* Group 2: Playback (Play & Play Until) */}
-      <div className="flex flex-col overflow-hidden rounded-xl bg-(--surface-alt)">
+      <div className="flex flex-col overflow-hidden rounded-xl bg-surface-muted">
         <button
           type="button"
           onClick={handlePlay}
-          className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-right transition-colors hover:bg-(--accent-soft)"
+          className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-right transition-colors hover:bg-primary-soft"
         >
-          <Play className="h-5 w-5 shrink-0 text-(--accent)" />
-          <span className="text-[0.92rem] font-bold text-(--text)">
+          <Play className="h-5 w-5 shrink-0 text-primary" />
+          <span className="text-[0.92rem] font-bold text-foreground">
             تلاوة
           </span>
         </button>
         <button
           type="button"
           onClick={handlePlayUntil}
-          className="flex w-full cursor-pointer items-center gap-3 border-t border-(--border)/70 px-3.5 py-2.5 text-right transition-colors hover:bg-(--accent-soft)"
+          className="flex w-full cursor-pointer items-center gap-3 border-t border-line/70 px-3.5 py-2.5 text-right transition-colors hover:bg-primary-soft"
         >
-          <ListEnd className="h-5 w-5 shrink-0 text-(--accent)" />
-          <span className="text-[0.92rem] font-bold text-(--text)">
+          <ListEnd className="h-5 w-5 shrink-0 text-primary" />
+          <span className="text-[0.92rem] font-bold text-foreground">
             تشغيل إلى…
           </span>
         </button>
       </div>
 
       {/* Group 3: Library / Tafsir */}
-      <div className="overflow-hidden rounded-xl bg-(--surface-alt)">
+      <div className="overflow-hidden rounded-xl bg-surface-muted">
         <button
           type="button"
           onClick={handleOpenTafsir}
-          className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-right transition-colors hover:bg-(--accent-soft)"
+          className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-right transition-colors hover:bg-primary-soft"
         >
-          <BookOpen className="h-5 w-5 shrink-0 text-(--accent)" />
+          <BookOpen className="h-5 w-5 shrink-0 text-primary" />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[0.92rem] font-bold text-(--text)">
+            <span className="text-[0.92rem] font-bold text-foreground">
               المكتبة
             </span>
-            <span className="text-[0.74rem] text-(--text-muted)">
+            <span className="text-[0.74rem] text-muted-foreground">
               التفسير ومعاني الكلمات
             </span>
           </div>
@@ -351,19 +351,19 @@ export function VerseContextMenu() {
       </div>
 
       {/* Group 4: Notes */}
-      <div className="flex flex-col overflow-hidden rounded-xl bg-(--surface-alt)">
+      <div className="flex flex-col overflow-hidden rounded-xl bg-surface-muted">
         <button
           type="button"
           onClick={() => setNoteEditorOpen((v) => !v)}
-          className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-right transition-colors hover:bg-(--accent-soft)"
+          className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-right transition-colors hover:bg-primary-soft"
         >
-          <PenLine className="h-5 w-5 shrink-0 text-(--accent)" />
+          <PenLine className="h-5 w-5 shrink-0 text-primary" />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[0.92rem] font-bold text-(--text)">
+            <span className="text-[0.92rem] font-bold text-foreground">
               الملاحظات
             </span>
             {existingNote?.note.note && !noteEditorOpen && (
-              <span className="truncate text-[0.74rem] text-(--text-muted)">
+              <span className="truncate text-[0.74rem] text-muted-foreground">
                 {existingNote.note.note}
               </span>
             )}
@@ -373,14 +373,14 @@ export function VerseContextMenu() {
         {noteEditorOpen && (
           <form
             onSubmit={handleSaveNote}
-            className="flex flex-col gap-2 border-t border-(--border)/70 p-2.5"
+            className="flex flex-col gap-2 border-t border-line/70 p-2.5"
           >
             <Input
               autoFocus
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
               placeholder="أضف فائدة أو ملاحظة..."
-              className="h-9 bg-(--surface) text-[0.84rem]"
+              className="h-9 bg-surface text-[0.84rem]"
             />
             <div className="flex items-center justify-end gap-1.5">
               {existingNote && (

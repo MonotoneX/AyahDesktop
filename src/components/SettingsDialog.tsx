@@ -81,10 +81,10 @@ export function SettingsDialog() {
     >
       <div className="flex flex-col gap-4">
         {/* Font Size */}
-        <div className="flex items-center justify-between gap-4 border-b border-(--border) pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-line pb-4">
           <div className="min-w-0 flex-1">
             <div className="text-[0.94rem] font-bold">حجم الخط</div>
-            <div className="text-[0.8rem] text-(--text-muted)">
+            <div className="text-[0.8rem] text-muted-foreground">
               تكبير وتصغير نصوص الواجهة والتفسير والنص العثماني
             </div>
           </div>
@@ -109,17 +109,17 @@ export function SettingsDialog() {
             >
               أ+
             </Button>
-            <span className="w-12 text-center text-[0.84rem] font-bold text-(--accent)">
+            <span className="w-12 text-center text-[0.84rem] font-bold text-primary">
               {toAr(Math.round((settings.font_scale || 1.05) * 100))}٪
             </span>
           </div>
         </div>
 
         {/* Mushaf Page Zoom */}
-        <div className="flex items-center justify-between gap-4 border-b border-(--border) pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-line pb-4">
           <div className="min-w-0 flex-1">
             <div className="text-[0.94rem] font-bold">حجم صفحة المصحف</div>
-            <div className="text-[0.8rem] text-(--text-muted)">
+            <div className="text-[0.8rem] text-muted-foreground">
               تكبير الصفحة مع الحفاظ التام على النسبة الأصلية بدون مطّ
             </div>
           </div>
@@ -132,21 +132,21 @@ export function SettingsDialog() {
               onChange={(e) => setMushafZoom(parseFloat(e.target.value))}
               className="w-36"
             />
-            <span className="w-12 text-center text-[0.84rem] font-bold text-(--accent)">
+            <span className="w-12 text-center text-[0.84rem] font-bold text-primary">
               {toAr(Math.round((settings.mushaf_zoom || 1.0) * 100))}٪
             </span>
           </div>
         </div>
 
         {/* Theme */}
-        <div className="flex items-center justify-between gap-4 border-b border-(--border) pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-line pb-4">
           <div className="min-w-0 flex-1">
             <div className="text-[0.94rem] font-bold">المظهر</div>
-            <div className="text-[0.8rem] text-(--text-muted)">
+            <div className="text-[0.8rem] text-muted-foreground">
               اختر بين الوضع الورقي النهاري أو الليلي المريح للعين
             </div>
           </div>
-          <div className="inline-flex rounded-xl border border-(--border) bg-(--surface-alt) p-1">
+          <div className="inline-flex rounded-xl border border-line bg-surface-muted p-1">
             {themes.map((t) => (
               <button
                 key={t.id}
@@ -155,8 +155,8 @@ export function SettingsDialog() {
                 className={cn(
                   "cursor-pointer rounded-lg px-3 py-1.5 text-[0.82rem] font-semibold transition-colors",
                   settings.theme === t.id
-                    ? "bg-(--accent) text-(--accent-text)"
-                    : "text-(--text) hover:bg-(--surface)"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-foreground hover:bg-surface"
                 )}
               >
                 {t.label}
@@ -166,14 +166,14 @@ export function SettingsDialog() {
         </div>
 
         {/* Render Mode */}
-        <div className="flex items-center justify-between gap-4 border-b border-(--border) pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-line pb-4">
           <div className="min-w-0 flex-1">
             <div className="text-[0.94rem] font-bold">طريقة عرض المصحف</div>
-            <div className="text-[0.8rem] text-(--text-muted)">
+            <div className="text-[0.8rem] text-muted-foreground">
               صفحات مصحف المدينة المصورة أو النص العثماني
             </div>
           </div>
-          <div className="inline-flex rounded-xl border border-(--border) bg-(--surface-alt) p-1">
+          <div className="inline-flex rounded-xl border border-line bg-surface-muted p-1">
             {renderModes.map((m) => (
               <button
                 key={m.id}
@@ -182,8 +182,8 @@ export function SettingsDialog() {
                 className={cn(
                   "cursor-pointer rounded-lg px-3 py-1.5 text-[0.82rem] font-semibold transition-colors",
                   settings.render_mode === m.id
-                    ? "bg-(--accent) text-(--accent-text)"
-                    : "text-(--text) hover:bg-(--surface)"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-foreground hover:bg-surface"
                 )}
               >
                 {m.label}
@@ -193,10 +193,10 @@ export function SettingsDialog() {
         </div>
 
         {/* Dual Page */}
-        <div className="flex items-center justify-between gap-4 border-b border-(--border) pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-line pb-4">
           <div className="min-w-0 flex-1">
             <div className="text-[0.94rem] font-bold">عرض صفحتين متقابلتين</div>
-            <div className="text-[0.8rem] text-(--text-muted)">
+            <div className="text-[0.8rem] text-muted-foreground">
               فتح صفحتين جنبًا إلى جنب كالمصحف الورقي
             </div>
           </div>
@@ -207,10 +207,10 @@ export function SettingsDialog() {
         </div>
 
         {/* Auto-hide Floating Corner Controls */}
-        <div className="flex items-center justify-between gap-4 border-b border-(--border) pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-line pb-4">
           <div className="min-w-0 flex-1">
             <div className="text-[0.94rem] font-bold">إخفاء أزرار الزوايا تلقائيًا</div>
-            <div className="text-[0.8rem] text-(--text-muted)">
+            <div className="text-[0.8rem] text-muted-foreground">
               إخفاء أزرار الفهرس والتفسير العائمة عند عدم الاستخدام وإظهارها عند تحريك المؤشر
             </div>
           </div>
@@ -221,11 +221,11 @@ export function SettingsDialog() {
         </div>
 
         {/* Colored Chapter Headers + Color Legend Note */}
-        <div className="flex flex-col gap-3 border-b border-(--border) pb-4">
+        <div className="flex flex-col gap-3 border-b border-line pb-4">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               <div className="text-[0.94rem] font-bold">تلوين عناوين السور</div>
-              <div className="text-[0.8rem] text-(--text-muted)">
+              <div className="text-[0.8rem] text-muted-foreground">
                 تلوين اسم السورة لتمييز السور المكية عن المدنية
               </div>
             </div>
@@ -237,11 +237,11 @@ export function SettingsDialog() {
 
           <div
             data-testid="mushaf-colors-legend"
-            className="flex flex-col gap-2 rounded-xl border border-(--border) bg-(--surface-alt) px-3.5 py-2.5 text-[0.78rem]"
+            className="flex flex-col gap-2 rounded-xl border border-line bg-surface-muted px-3.5 py-2.5 text-[0.78rem]"
           >
-            <div className="font-bold text-(--text)">دليل الألوان في المصحف</div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-(--text-muted)">
-              <span className="font-semibold text-(--text)">عناوين السور:</span>
+            <div className="font-bold text-foreground">دليل الألوان في المصحف</div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+              <span className="font-semibold text-foreground">عناوين السور:</span>
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -257,8 +257,8 @@ export function SettingsDialog() {
                 مدنية
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-(--text-muted)">
-              <span className="font-semibold text-(--text)">علامات الأرباع (۞):</span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+              <span className="font-semibold text-foreground">علامات الأرباع (۞):</span>
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -292,10 +292,10 @@ export function SettingsDialog() {
         </div>
 
         {/* Continuous Playback */}
-        <div className="flex items-center justify-between gap-4 border-b border-(--border) pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-line pb-4">
           <div className="min-w-0 flex-1">
             <div className="text-[0.94rem] font-bold">التلاوة المستمرة</div>
-            <div className="text-[0.8rem] text-(--text-muted)">
+            <div className="text-[0.8rem] text-muted-foreground">
               الانتقال تلقائيًا إلى السورة التالية عند انتهاء التلاوة
             </div>
           </div>
@@ -306,10 +306,10 @@ export function SettingsDialog() {
         </div>
 
         {/* Backup */}
-        <div className="flex items-center justify-between gap-4 border-b border-(--border) pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-line pb-4">
           <div className="min-w-0 flex-1">
             <div className="text-[0.94rem] font-bold">النسخ الاحتياطي (.ayah)</div>
-            <div className="text-[0.8rem] text-(--text-muted)">
+            <div className="text-[0.8rem] text-muted-foreground">
               تصدير أو استيراد المفضلة والملاحظات المتوافقة مع تطبيق آية
             </div>
           </div>
@@ -350,13 +350,13 @@ export function SettingsDialog() {
         </div>
 
         {/* Updates */}
-        <div className="flex flex-col gap-3 border-b border-(--border) pb-4">
+        <div className="flex flex-col gap-3 border-b border-line pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="text-[0.94rem] font-bold">التحديثات</div>
-              <div className="text-[0.8rem] text-(--text-muted)">
+              <div className="text-[0.8rem] text-muted-foreground">
                 الإصدار الحالي:{" "}
-                <span className="font-bold text-(--text)" dir="ltr">
+                <span className="font-bold text-foreground" dir="ltr">
                   {currentVersion ?? "0.2.0"}
                 </span>
               </div>
@@ -396,7 +396,7 @@ export function SettingsDialog() {
           </div>
 
           {updateStatus === "up-to-date" && (
-            <div className="rounded-xl bg-(--surface-alt) px-3 py-2 text-[0.8rem] text-(--accent)">
+            <div className="rounded-xl bg-surface-muted px-3 py-2 text-[0.8rem] text-primary">
               أنت تستخدم أحدث إصدار
             </div>
           )}
@@ -411,28 +411,28 @@ export function SettingsDialog() {
             (updateStatus === "available" ||
               updateStatus === "downloading" ||
               updateStatus === "ready") && (
-              <div className="rounded-xl border border-(--border) bg-(--surface-alt) p-3">
-                <div className="flex items-center justify-between gap-2 text-[0.84rem] font-bold text-(--accent)">
+              <div className="rounded-xl border border-line bg-surface-muted p-3">
+                <div className="flex items-center justify-between gap-2 text-[0.84rem] font-bold text-primary">
                   <span>
                     يتوفر إصدار جديد:{" "}
                     <span dir="ltr">{availableUpdate.version}</span>
                   </span>
                   {updateStatus === "ready" && (
-                    <span className="text-[0.76rem] text-(--text-muted)">
+                    <span className="text-[0.76rem] text-muted-foreground">
                       تم التثبيت بنجاح
                     </span>
                   )}
                 </div>
 
                 {availableUpdate.body && (
-                  <div className="mt-1.5 max-h-28 overflow-y-auto whitespace-pre-wrap text-[0.78rem] leading-relaxed text-(--text-muted)">
+                  <div className="mt-1.5 max-h-28 overflow-y-auto whitespace-pre-wrap text-[0.78rem] leading-relaxed text-muted-foreground">
                     {availableUpdate.body}
                   </div>
                 )}
 
                 {updateStatus === "downloading" && (
                   <div className="mt-2.5">
-                    <div className="mb-1 flex justify-between text-[0.76rem] text-(--text-muted)">
+                    <div className="mb-1 flex justify-between text-[0.76rem] text-muted-foreground">
                       <span>جاري تحميل التحديث وتثبيته…</span>
                       <span dir="ltr">
                         {formatMegabytes(downloadedBytes)} MB
@@ -441,9 +441,9 @@ export function SettingsDialog() {
                           : ""}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-(--border)">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-line">
                       <div
-                        className="h-full rounded-full bg-(--accent) transition-all duration-150"
+                        className="h-full rounded-full bg-primary transition-all duration-150"
                         style={{ width: `${Math.min(100, progressPercent)}%` }}
                       />
                     </div>
@@ -454,11 +454,11 @@ export function SettingsDialog() {
         </div>
 
         {/* Keyboard shortcuts */}
-        <div className="rounded-xl bg-(--surface-alt) p-3.5">
-          <div className="mb-2 text-[0.84rem] font-bold text-(--accent)">
+        <div className="rounded-xl bg-surface-muted p-3.5">
+          <div className="mb-2 text-[0.84rem] font-bold text-primary">
             اختصارات لوحة المفاتيح
           </div>
-          <div className="grid grid-cols-2 gap-1.5 text-[0.8rem] text-(--text-muted)">
+          <div className="grid grid-cols-2 gap-1.5 text-[0.8rem] text-muted-foreground">
             <span>← / → : تقليب الصفحات</span>
             <span>Ctrl + F : البحث</span>
             <span>Ctrl + T : إظهار/إخفاء التفسير</span>

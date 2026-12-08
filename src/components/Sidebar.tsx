@@ -145,19 +145,19 @@ export const Sidebar = React.memo(function Sidebar({
           onGoToPage(ch.start_page);
         }}
         className={cn(
-          "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-transparent px-3 py-2.5 text-right transition-colors hover:bg-(--surface-alt)",
-          isCurrent && "border-(--accent) bg-(--accent-soft)"
+          "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-transparent px-3 py-2.5 text-right transition-colors hover:bg-surface-muted",
+          isCurrent && "border-primary bg-primary-soft"
         )}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-(--surface-alt) text-[0.86rem] font-bold text-(--accent)">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-[0.86rem] font-bold text-primary">
             {toAr(ch.number)}
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-[0.98rem] font-bold text-(--text)">
+            <span className="truncate text-[0.98rem] font-bold text-foreground">
               {ch.arabic_title}
             </span>
-            <span className="truncate text-[0.78rem] text-(--text-muted)">
+            <span className="truncate text-[0.78rem] text-muted-foreground">
               الصفحة {toAr(ch.start_page)} - آياتها {toAr(ch.verse_count)} -{" "}
               {ch.is_meccan ? "مكية" : "مدنية"}
             </span>
@@ -203,7 +203,7 @@ export const Sidebar = React.memo(function Sidebar({
         }
       }}
       className={cn(
-        "flex h-full w-[335px] max-w-[88vw] shrink-0 flex-col overflow-hidden border-l border-(--border) bg-(--surface) transition-[margin,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
+        "flex h-full w-[335px] max-w-[88vw] shrink-0 flex-col overflow-hidden border-l border-line bg-surface transition-[margin,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
         overlay
           ? cn(
               "absolute top-0 right-0 bottom-0 z-40 shadow-2xl",
@@ -221,7 +221,7 @@ export const Sidebar = React.memo(function Sidebar({
       {/* Always-Ready Universal Search */}
       <div className="p-3 pb-2">
         <div className="relative">
-          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--text-muted)" />
+          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={searchInputRef}
             value={searchQuery}
@@ -236,7 +236,7 @@ export const Sidebar = React.memo(function Sidebar({
                 setSearchQuery("");
                 searchInputRef.current?.focus();
               }}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-(--text-muted) hover:text-(--text)"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
               title="مسح البحث"
             >
               <X className="h-4 w-4" />
@@ -246,7 +246,7 @@ export const Sidebar = React.memo(function Sidebar({
       </div>
 
       {/* Ergonomic Tab Grid */}
-      <nav className="grid grid-cols-3 gap-1.5 border-b border-(--border) px-3 pb-2.5">
+      <nav className="grid grid-cols-3 gap-1.5 border-b border-line px-3 pb-2.5">
         {TABS.map((t) => {
           const isActive = !trimmedQuery && activeTab === t.id;
           return (
@@ -260,8 +260,8 @@ export const Sidebar = React.memo(function Sidebar({
               className={cn(
                 "cursor-pointer rounded-lg border px-2 py-1.5 text-[0.82rem] font-semibold transition-colors",
                 isActive
-                  ? "border-(--accent) bg-(--accent-soft) text-(--accent)"
-                  : "border-transparent bg-(--surface-alt) text-(--text-muted) hover:text-(--text)"
+                  ? "border-primary bg-primary-soft text-primary"
+                  : "border-transparent bg-surface-muted text-muted-foreground hover:text-foreground"
               )}
             >
               {t.label}
@@ -276,7 +276,7 @@ export const Sidebar = React.memo(function Sidebar({
           <>
             {matchingSuras.length > 0 && (
               <>
-                <div className="px-1 pt-1 text-[0.8rem] font-bold text-(--accent)">
+                <div className="px-1 pt-1 text-[0.8rem] font-bold text-primary">
                   السور ({toAr(matchingSuras.length)})
                 </div>
                 {matchingSuras.slice(0, 8).map(renderSuraItem)}
@@ -285,15 +285,15 @@ export const Sidebar = React.memo(function Sidebar({
 
             {trimmedQuery.length >= 2 && (
               <>
-                <div className="px-1 pt-2 text-[0.8rem] font-bold text-(--accent)">
+                <div className="px-1 pt-2 text-[0.8rem] font-bold text-primary">
                   الآيات ({toAr(searchHits.length)})
                 </div>
                 {AsyncResult.isWaiting(searchResult) ? (
-                  <div className="py-6 text-center text-[0.86rem] text-(--text-muted)">
+                  <div className="py-6 text-center text-[0.86rem] text-muted-foreground">
                     جاري البحث...
                   </div>
                 ) : searchHits.length === 0 ? (
-                  <div className="py-6 text-center text-[0.86rem] text-(--text-muted)">
+                  <div className="py-6 text-center text-[0.86rem] text-muted-foreground">
                     لا توجد آيات مطابقة لبحثك.
                   </div>
                 ) : (
@@ -311,13 +311,13 @@ export const Sidebar = React.memo(function Sidebar({
                           null;
                         onGoToPage(hit.page_number, v);
                       }}
-                      className="flex w-full cursor-pointer flex-col gap-1 rounded-xl border border-transparent px-3 py-2.5 text-right transition-colors hover:bg-(--surface-alt)"
+                      className="flex w-full cursor-pointer flex-col gap-1 rounded-xl border border-transparent px-3 py-2.5 text-right transition-colors hover:bg-surface-muted"
                     >
-                      <span className="text-[0.78rem] font-bold text-(--accent)">
+                      <span className="text-[0.78rem] font-bold text-primary">
                         سورة {hit.chapter_arabic_title} • آية{" "}
                         {toAr(hit.verse_number)} • ص {toAr(hit.page_number)}
                       </span>
-                      <span className="text-[0.92rem] leading-relaxed text-(--text) wrap-anywhere">
+                      <span className="text-[0.92rem] leading-relaxed text-foreground wrap-anywhere">
                         {hit.text}
                       </span>
                     </button>
@@ -334,12 +334,12 @@ export const Sidebar = React.memo(function Sidebar({
               <button
                 type="button"
                 onClick={() => onGoToPage(part.start_page)}
-                className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-right hover:bg-(--surface-alt)"
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-right hover:bg-surface-muted"
               >
-                <span className="text-[0.94rem] font-bold text-(--accent)">
+                <span className="text-[0.94rem] font-bold text-primary">
                   الجزء {toAr(part.number)} — {part.arabic_title}
                 </span>
-                <span className="text-[0.78rem] text-(--text-muted)">
+                <span className="text-[0.78rem] text-muted-foreground">
                   ص {toAr(part.start_page)}
                 </span>
               </button>
@@ -350,7 +350,7 @@ export const Sidebar = React.memo(function Sidebar({
                     key={q.identifier}
                     type="button"
                     onClick={() => onGoToPage(q.start_page)}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-lg py-1.5 pr-7 pl-3 text-right text-[0.82rem] text-(--text-muted) hover:bg-(--surface-alt) hover:text-(--text)"
+                    className="flex w-full cursor-pointer items-center justify-between rounded-lg py-1.5 pr-7 pl-3 text-right text-[0.82rem] text-muted-foreground hover:bg-surface-muted hover:text-foreground"
                   >
                     <span>{formatQuarter(q.hizb_number, q.hizb_fraction)}</span>
                     <span>ص {toAr(q.start_page)}</span>
@@ -383,24 +383,24 @@ export const Sidebar = React.memo(function Sidebar({
               ))}
             </div>
             {bookmarks.length === 0 ? (
-              <div className="py-8 text-center text-[0.88rem] text-(--text-muted)">
+              <div className="py-8 text-center text-[0.88rem] text-muted-foreground">
                 لا توجد فواصل محفوظة بعد.
               </div>
             ) : (
               bookmarks.map((bm) => (
                 <div
                   key={bm.color}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-(--border) bg-(--surface-alt) p-2.5"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-muted p-2.5"
                 >
                   <button
                     type="button"
                     onClick={() => onGoToPage(bm.page_number)}
                     className="flex min-w-0 flex-1 cursor-pointer flex-col text-right"
                   >
-                    <span className="text-[0.9rem] font-bold text-(--text)">
+                    <span className="text-[0.9rem] font-bold text-foreground">
                       {bm.name}
                     </span>
-                    <span className="text-[0.78rem] text-(--text-muted)">
+                    <span className="text-[0.78rem] text-muted-foreground">
                       سورة {chapterName(bm.chapter_number)} • آية{" "}
                       {toAr(bm.verse_number)} • ص {toAr(bm.page_number)}
                     </span>
@@ -425,7 +425,7 @@ export const Sidebar = React.memo(function Sidebar({
           </div>
         ) : activeTab === "favorites" ? (
           favorites.length === 0 ? (
-            <div className="py-8 text-center text-[0.88rem] leading-relaxed text-(--text-muted)">
+            <div className="py-8 text-center text-[0.88rem] leading-relaxed text-muted-foreground">
               لا توجد آيات مفضلة بعد.
               <br />
               اضغط على أي آية لإضافتها للمفضلة.
@@ -437,13 +437,13 @@ export const Sidebar = React.memo(function Sidebar({
                   key={favorite.ayah_id}
                   type="button"
                   onClick={() => onGoToPage(verse.page_number, verse)}
-                  className="flex w-full cursor-pointer flex-col gap-1 rounded-xl border border-transparent px-3 py-2.5 text-right hover:bg-(--surface-alt)"
+                  className="flex w-full cursor-pointer flex-col gap-1 rounded-xl border border-transparent px-3 py-2.5 text-right hover:bg-surface-muted"
                 >
-                  <span className="text-[0.78rem] font-bold text-(--accent)">
+                  <span className="text-[0.78rem] font-bold text-primary">
                     سورة {chapterName(verse.chapter_number)} • آية{" "}
                     {toAr(verse.verse_number)} • ص {toAr(verse.page_number)}
                   </span>
-                  <span className="text-[0.92rem] leading-relaxed text-(--text) wrap-anywhere">
+                  <span className="text-[0.92rem] leading-relaxed text-foreground wrap-anywhere">
                     {verse.text}
                   </span>
                 </button>
@@ -452,7 +452,7 @@ export const Sidebar = React.memo(function Sidebar({
           )
         ) : activeTab === "notes" ? (
           notes.length === 0 ? (
-            <div className="py-8 text-center text-[0.88rem] leading-relaxed text-(--text-muted)">
+            <div className="py-8 text-center text-[0.88rem] leading-relaxed text-muted-foreground">
               لا توجد ملاحظات بعد.
               <br />
               اختر أي آية لكتابة فائدة أو ملاحظة.
@@ -461,10 +461,10 @@ export const Sidebar = React.memo(function Sidebar({
             notes.map(({ note, verse }) => (
               <div
                 key={note.ayah_id}
-                className="flex flex-col gap-1.5 rounded-xl border border-(--border) bg-(--surface-alt) p-3"
+                className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface-muted p-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[0.78rem] font-bold text-(--accent)">
+                  <span className="text-[0.78rem] font-bold text-primary">
                     {verse
                       ? `سورة ${chapterName(verse.chapter_number)} • آية ${toAr(verse.verse_number)}`
                       : `آية #${toAr(note.ayah_id)}`}
@@ -487,7 +487,7 @@ export const Sidebar = React.memo(function Sidebar({
                 <button
                   type="button"
                   onClick={() => verse && onGoToPage(verse.page_number, verse)}
-                  className="cursor-pointer text-right text-[0.88rem] leading-relaxed text-(--text) wrap-anywhere"
+                  className="cursor-pointer text-right text-[0.88rem] leading-relaxed text-foreground wrap-anywhere"
                 >
                   {note.note}
                 </button>
@@ -507,21 +507,21 @@ export const Sidebar = React.memo(function Sidebar({
               (khatmah.completed_days / Math.max(1, khatmah.total_days)) * 100
             );
             return (
-              <div className="flex flex-col gap-3 rounded-xl border border-(--border) bg-(--surface-alt) p-3.5">
-                <div className="text-[1rem] font-bold text-(--accent)">
+              <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface-muted p-3.5">
+                <div className="text-[1rem] font-bold text-primary">
                   ختمة {toAr(khatmah.total_days)} يومًا
                 </div>
-                <div className="text-[0.84rem] text-(--text)">
+                <div className="text-[0.84rem] text-foreground">
                   أتممت {toAr(khatmah.completed_days)} من{" "}
                   {toAr(khatmah.total_days)} ورد ({toAr(pct)}٪)
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-(--border)">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-line">
                   <div
-                    className="h-full rounded-full bg-(--accent) transition-all"
+                    className="h-full rounded-full bg-primary transition-all"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <div className="text-[0.82rem] text-(--text-muted)">
+                <div className="text-[0.82rem] text-muted-foreground">
                   الورد الحالي: من صفحة {toAr(startP)} إلى صفحة {toAr(endP)}
                 </div>
                 <div className="flex gap-2">
@@ -581,12 +581,12 @@ export const Sidebar = React.memo(function Sidebar({
                   setKhatmah(plan);
                   showToast(`تم بدء ${title}`);
                 }}
-                className="flex w-full cursor-pointer flex-col rounded-xl px-3 py-2.5 text-right hover:bg-(--surface-alt)"
+                className="flex w-full cursor-pointer flex-col rounded-xl px-3 py-2.5 text-right hover:bg-surface-muted"
               >
-                <span className="text-[0.94rem] font-bold text-(--text)">
+                <span className="text-[0.94rem] font-bold text-foreground">
                   {title}
                 </span>
-                <span className="text-[0.78rem] text-(--text-muted)">
+                <span className="text-[0.78rem] text-muted-foreground">
                   {sub}
                 </span>
               </button>

@@ -143,9 +143,9 @@ export function PlayUntilDialog() {
       {startVerse && (
         <div className="flex flex-col gap-4">
           {/* Start Verse Summary */}
-          <div className="rounded-xl border border-(--border) bg-(--surface-alt) px-3.5 py-2.5 text-[0.88rem]">
-            <span className="text-(--text-muted)">بداية النطاق: </span>
-            <span className="font-bold text-(--accent)">
+          <div className="rounded-xl border border-line bg-surface-muted px-3.5 py-2.5 text-[0.88rem]">
+            <span className="text-muted-foreground">بداية النطاق: </span>
+            <span className="font-bold text-primary">
               سورة {chapterName(startVerse.chapter_number)} • آية{" "}
               {toAr(startVerse.verse_number)} • ص {toAr(startVerse.page_number)}
             </span>
@@ -153,7 +153,7 @@ export function PlayUntilDialog() {
 
           {/* Quick Stop-At Presets */}
           <div className="flex flex-col gap-2">
-            <div className="text-[0.82rem] font-bold text-(--text-muted)">
+            <div className="text-[0.82rem] font-bold text-muted-foreground">
               اختيار سريع:
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -161,9 +161,9 @@ export function PlayUntilDialog() {
                 className="h-auto flex-col gap-1 py-3"
                 onClick={() => startFromPreset("end_of_page")}
               >
-                <FileText className="h-4 w-4 text-(--accent)" />
+                <FileText className="h-4 w-4 text-primary" />
                 <span>نهاية الصفحة</span>
-                <span className="text-[0.72rem] font-normal text-(--text-muted)">
+                <span className="text-[0.72rem] font-normal text-muted-foreground">
                   ص {toAr(startVerse.page_number)}
                 </span>
               </Button>
@@ -171,9 +171,9 @@ export function PlayUntilDialog() {
                 className="h-auto flex-col gap-1 py-3"
                 onClick={() => startFromPreset("end_of_sura")}
               >
-                <BookOpen className="h-4 w-4 text-(--accent)" />
+                <BookOpen className="h-4 w-4 text-primary" />
                 <span>نهاية السورة</span>
-                <span className="text-[0.72rem] font-normal text-(--text-muted)">
+                <span className="text-[0.72rem] font-normal text-muted-foreground">
                   {chapterName(startVerse.chapter_number)}
                 </span>
               </Button>
@@ -181,9 +181,9 @@ export function PlayUntilDialog() {
                 className="h-auto flex-col gap-1 py-3"
                 onClick={() => startFromPreset("continuous")}
               >
-                <InfinityIcon className="h-4 w-4 text-(--accent)" />
+                <InfinityIcon className="h-4 w-4 text-primary" />
                 <span>تلاوة مستمرة</span>
-                <span className="text-[0.72rem] font-normal text-(--text-muted)">
+                <span className="text-[0.72rem] font-normal text-muted-foreground">
                   بدون توقف
                 </span>
               </Button>
@@ -191,12 +191,12 @@ export function PlayUntilDialog() {
           </div>
 
           {/* Custom Stop-At Picker */}
-          <div className="flex flex-col gap-3 rounded-xl border border-(--border) bg-(--surface-alt)/50 p-3.5">
-            <div className="text-[0.82rem] font-bold text-(--text-muted)">
+          <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface-muted/50 p-3.5">
+            <div className="text-[0.82rem] font-bold text-muted-foreground">
               أو اختر موضع التوقف يدويًا:
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-(--surface) p-1 border border-(--border)">
+            <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-surface p-1 border border-line">
               {(
                 [
                   ["verse", "آية محددة"],
@@ -211,8 +211,8 @@ export function PlayUntilDialog() {
                   className={cn(
                     "cursor-pointer rounded-md py-1.5 text-[0.82rem] font-semibold transition-colors",
                     tab === id
-                      ? "bg-(--accent) text-(--accent-text)"
-                      : "text-(--text-muted) hover:text-(--text)"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {label}
@@ -223,7 +223,7 @@ export function PlayUntilDialog() {
             {(tab === "verse" || tab === "chapter") && (
               <div className="flex flex-col gap-2.5">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[0.8rem] text-(--text-muted)">
+                  <label className="text-[0.8rem] text-muted-foreground">
                     السورة
                   </label>
                   <Select
@@ -248,7 +248,7 @@ export function PlayUntilDialog() {
 
                 {tab === "verse" && (
                   <div className="flex items-center justify-between gap-3">
-                    <label className="text-[0.82rem] text-(--text-muted)">
+                    <label className="text-[0.82rem] text-muted-foreground">
                       رقم الآية ({minVerse} - {maxVerse})
                     </label>
                     <input
@@ -264,7 +264,7 @@ export function PlayUntilDialog() {
                           )
                         )
                       }
-                      className="h-9 w-24 rounded-lg border border-(--border) bg-(--surface) px-3 text-center font-bold focus:border-(--accent) focus:outline-none"
+                      className="h-9 w-24 rounded-lg border border-line bg-surface px-3 text-center font-bold focus:border-primary focus:outline-none"
                     />
                   </div>
                 )}
@@ -273,7 +273,7 @@ export function PlayUntilDialog() {
 
             {tab === "page" && (
               <div className="flex items-center justify-between gap-3">
-                <label className="text-[0.82rem] text-(--text-muted)">
+                <label className="text-[0.82rem] text-muted-foreground">
                   رقم الصفحة ({startVerse.page_number} - 604)
                 </label>
                 <input
@@ -289,7 +289,7 @@ export function PlayUntilDialog() {
                       )
                     )
                   }
-                  className="h-9 w-24 rounded-lg border border-(--border) bg-(--surface) px-3 text-center font-bold focus:border-(--accent) focus:outline-none"
+                  className="h-9 w-24 rounded-lg border border-line bg-surface px-3 text-center font-bold focus:border-primary focus:outline-none"
                 />
               </div>
             )}

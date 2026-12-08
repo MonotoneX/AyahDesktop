@@ -15,8 +15,8 @@ export function Switch({ checked, onCheckedChange, id }: SwitchProps) {
       aria-checked={checked}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--accent)",
-        checked ? "bg-(--accent)" : "bg-(--border)"
+        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        checked ? "bg-primary" : "bg-line"
       )}
     >
       <span

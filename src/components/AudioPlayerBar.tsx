@@ -400,7 +400,7 @@ export function AudioPlayerBar({
   };
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-t border-(--border) bg-(--surface-alt)/55 px-3 py-2.5">
+    <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface-muted/55 px-3 py-2.5">
       {/* Reciter selector + Download button */}
       <div className="flex items-center gap-1.5">
         <div className="min-w-0 flex-1">
@@ -433,7 +433,7 @@ export function AudioPlayerBar({
           {isDownloadingAudio ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : isLocalAudio ? (
-            <CheckCircle2 className="h-4 w-4 text-(--accent)" />
+            <CheckCircle2 className="h-4 w-4 text-primary" />
           ) : (
             <Download className="h-4 w-4" />
           )}
@@ -451,15 +451,15 @@ export function AudioPlayerBar({
 
       {/* Active Range / Repeat Summary Strip */}
       {hasCustomPlaybackConfig && (
-        <div className="flex items-center justify-between gap-1.5 rounded-lg border border-(--accent)/35 bg-(--accent-soft) px-2.5 py-1 text-[0.72rem]">
+        <div className="flex items-center justify-between gap-1.5 rounded-lg border border-primary/35 bg-primary-soft px-2.5 py-1 text-[0.72rem]">
           <button
             type="button"
             onClick={() => setPlaybackConfigOpen(true)}
-            className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-right text-(--text) hover:opacity-85"
+            className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-right text-foreground hover:opacity-85"
             title="تعديل نطاق التلاوة والتكرار"
           >
             {playbackConfig.endVerse && (
-              <span className="truncate font-semibold text-(--accent)">
+              <span className="truncate font-semibold text-primary">
                 {playbackConfig.startVerse
                   ? `${chapterName(playbackConfig.startVerse.chapter_number)} ${toAr(playbackConfig.startVerse.verse_number)}`
                   : "البداية"}{" "}
@@ -468,7 +468,7 @@ export function AudioPlayerBar({
               </span>
             )}
             {playbackConfig.verseRepeat !== 1 && (
-              <span className="shrink-0 rounded bg-(--surface)/80 px-1.5 py-0.5 font-semibold text-(--text)">
+              <span className="shrink-0 rounded bg-surface/80 px-1.5 py-0.5 font-semibold text-foreground">
                 آية{" "}
                 {playbackConfig.verseRepeat === 0
                   ? `${toAr(verseRepeatIdx)}/∞`
@@ -476,7 +476,7 @@ export function AudioPlayerBar({
               </span>
             )}
             {playbackConfig.rangeRepeat !== 1 && (
-              <span className="shrink-0 rounded bg-(--surface)/80 px-1.5 py-0.5 font-semibold text-(--text)">
+              <span className="shrink-0 rounded bg-surface/80 px-1.5 py-0.5 font-semibold text-foreground">
                 نطاق{" "}
                 {playbackConfig.rangeRepeat === 0
                   ? `${toAr(rangeRepeatIdx)}/∞`
@@ -490,7 +490,7 @@ export function AudioPlayerBar({
               resetPlaybackConfig();
               showToast("تم إلغاء نطاق التلاوة والتكرار");
             }}
-            className="shrink-0 cursor-pointer rounded p-0.5 text-(--text-muted) hover:bg-(--surface) hover:text-(--text)"
+            className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-surface hover:text-foreground"
             title="إلغاء النطاق والتكرار"
           >
             <X className="h-3.5 w-3.5" />
@@ -545,14 +545,14 @@ export function AudioPlayerBar({
               </Button>
             </div>
 
-            <span className="truncate text-[0.76rem] font-medium text-(--text-muted)">
+            <span className="truncate text-[0.76rem] font-medium text-muted-foreground">
               {statusText}
             </span>
           </div>
 
           {/* Progress / Seek Bar with accurate total duration & touch support */}
           <div className="flex items-center gap-2" dir="ltr">
-            <span className="w-10 text-center text-[0.72rem] tabular-nums text-(--text-muted)">
+            <span className="w-10 text-center text-[0.72rem] tabular-nums text-muted-foreground">
               {formatTime(currentTime)}
             </span>
             <Slider
@@ -575,7 +575,7 @@ export function AudioPlayerBar({
                 isSeekingRef.current = false;
               }}
             />
-            <span className="w-10 text-center text-[0.72rem] tabular-nums text-(--text-muted)">
+            <span className="w-10 text-center text-[0.72rem] tabular-nums text-muted-foreground">
               {formatTime(effectiveDuration)}
             </span>
           </div>

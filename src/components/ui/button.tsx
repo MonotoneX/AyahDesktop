@@ -3,18 +3,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-[0.88rem] font-semibold transition-[background-color,border-color,color,transform] duration-100 cursor-pointer select-none touch-manipulation active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--accent)",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-[0.88rem] font-semibold transition-[background-color,border-color,color,transform] duration-100 cursor-pointer select-none touch-manipulation active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
   {
     variants: {
       variant: {
         default:
-          "bg-(--surface) text-(--text) border border-(--border) hover:bg-(--surface-alt)",
+          "bg-surface text-foreground border border-line hover:bg-surface-muted",
         accent:
-          "bg-(--accent) text-(--accent-text) border border-(--accent) hover:bg-(--accent-hover)",
+          "bg-primary text-primary-foreground border border-primary hover:bg-primary-hover",
         secondary:
-          "bg-(--surface-alt) text-(--text) border border-transparent hover:border-(--border)",
+          "bg-surface-muted text-foreground border border-transparent hover:border-line",
         ghost:
-          "bg-transparent text-(--text-muted) hover:bg-(--surface-alt) hover:text-(--text)",
+          "bg-transparent text-muted-foreground hover:bg-surface-muted hover:text-foreground",
       },
       size: {
         default: "h-9 px-3 py-1.5",

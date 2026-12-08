@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-popover: var(--popover);
+  --color-line: var(--line);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-mushaf-paper: var(--mushaf-paper);
+  --color-mushaf-frame: var(--mushaf-frame);
+  --color-mushaf-ink: var(--mushaf-ink);
+  --color-highlight-selected: var(--highlight-selected);
+  --color-highlight-playing: var(--highlight-playing);
+}
+
 @font-face {
   font-family: "Noto Naskh Arabic";
   src: url("./assets/fonts/NotoNaskhArabic-Regular.ttf") format("truetype");
@@ -43,62 +62,62 @@
   --font-titles: "QuranTitles", serif;
 
   /* Light (Ayah warm paper cream #FEF9F1) */
-  --bg: #f3ece0;
+  --background: #f3ece0;
   --surface: #fffdfa;
-  --surface-alt: #f4ede1;
+  --surface-muted: #f4ede1;
   --popover: #fffdfa;
-  --page-bg: #fef9f1;
-  --page-frame: #dccdb6;
-  --border: #e3d8c6;
-  --text: #1e1a16;
-  --text-muted: #6c6155;
-  --accent: #2d6a5b;
-  --accent-hover: #24574a;
-  --accent-soft: rgba(45, 106, 91, 0.13);
-  --accent-text: #ffffff;
-  --hl-selected: rgba(0, 133, 204, 0.22);
-  --hl-playing: rgba(45, 106, 91, 0.25);
-  --ink-color: #1a1612;
+  --mushaf-paper: #fef9f1;
+  --mushaf-frame: #dccdb6;
+  --line: #e3d8c6;
+  --foreground: #1e1a16;
+  --muted-foreground: #6c6155;
+  --primary: #2d6a5b;
+  --primary-hover: #24574a;
+  --primary-soft: rgba(45, 106, 91, 0.13);
+  --primary-foreground: #ffffff;
+  --highlight-selected: rgba(0, 133, 204, 0.22);
+  --highlight-playing: rgba(45, 106, 91, 0.25);
+  --mushaf-ink: #1a1612;
   --img-filter: none;
 }
 
 html[data-theme="dark"] {
-  --bg: #121518;
+  --background: #121518;
   --surface: #1b1f23;
-  --surface-alt: #24292f;
+  --surface-muted: #24292f;
   --popover: #20252b;
-  --page-bg: #171b1f;
-  --page-frame: #2e343c;
-  --border: #2a3037;
-  --text: #ece7df;
-  --text-muted: #989289;
-  --accent: #3fb6a8;
-  --accent-hover: #4ec7b9;
-  --accent-soft: rgba(63, 182, 168, 0.16);
-  --accent-text: #0b1615;
-  --hl-selected: rgba(56, 163, 232, 0.28);
-  --hl-playing: rgba(63, 182, 168, 0.28);
-  --ink-color: #eae4d8;
+  --mushaf-paper: #171b1f;
+  --mushaf-frame: #2e343c;
+  --line: #2a3037;
+  --foreground: #ece7df;
+  --muted-foreground: #989289;
+  --primary: #3fb6a8;
+  --primary-hover: #4ec7b9;
+  --primary-soft: rgba(63, 182, 168, 0.16);
+  --primary-foreground: #0b1615;
+  --highlight-selected: rgba(56, 163, 232, 0.28);
+  --highlight-playing: rgba(63, 182, 168, 0.28);
+  --mushaf-ink: #eae4d8;
   --img-filter: invert(1) brightness(0.92) sepia(0.1);
 }
 
 html[data-theme="darker_night"] {
-  --bg: #070809;
+  --background: #070809;
   --surface: #101215;
-  --surface-alt: #171a1e;
+  --surface-muted: #171a1e;
   --popover: #14171b;
-  --page-bg: #0b0c0e;
-  --page-frame: #22262c;
-  --border: #1e2228;
-  --text: #d6d0c6;
-  --text-muted: #847f77;
-  --accent: #38a89a;
-  --accent-hover: #48baac;
-  --accent-soft: rgba(56, 168, 154, 0.18);
-  --accent-text: #ffffff;
-  --hl-selected: rgba(56, 163, 232, 0.26);
-  --hl-playing: rgba(56, 168, 154, 0.28);
-  --ink-color: #c8c2b8;
+  --mushaf-paper: #0b0c0e;
+  --mushaf-frame: #22262c;
+  --line: #1e2228;
+  --foreground: #d6d0c6;
+  --muted-foreground: #847f77;
+  --primary: #38a89a;
+  --primary-hover: #48baac;
+  --primary-soft: rgba(56, 168, 154, 0.18);
+  --primary-foreground: #ffffff;
+  --highlight-selected: rgba(56, 163, 232, 0.26);
+  --highlight-playing: rgba(56, 168, 154, 0.28);
+  --mushaf-ink: #c8c2b8;
   --img-filter: invert(1) brightness(0.82) sepia(0.1);
 }
 
@@ -110,8 +129,8 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--background);
+  color: var(--foreground);
   font-family: var(--font-ui);
   font-size: calc(15px * var(--font-scale));
   -webkit-font-smoothing: antialiased;
@@ -145,7 +164,7 @@ textarea {
   input[type="range"]::-webkit-slider-runnable-track {
     height: 6px;
     border-radius: 999px;
-    background: var(--border);
+    background: var(--line);
   }
 
   input[type="range"]::-webkit-slider-thumb {
@@ -169,7 +188,7 @@ textarea {
 
 .mushaf-hl-hover[data-hl-state="idle"],
 .mushaf-hl-hover[data-hl-state="bookmark"] {
-  background-color: var(--accent-soft);
+  background-color: var(--primary-soft);
 }
 
 /* Custom subtle scrollbars */
@@ -181,9 +200,9 @@ textarea {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--line);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
+  background: var(--muted-foreground);
 }
