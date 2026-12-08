@@ -18,14 +18,16 @@ AyahDesktop/
 │   ├── router.tsx              # TanStack Router (memory history) + RootShell & ReaderPage
 │   ├── index.css               # Themes, Noto Naskh Arabic fonts, Mushaf fonts, touch CSS
 │   ├── lib/
+│   │   ├── mushafImageCache.ts # Off-main-thread `createImageBitmap` LRU cache (16 pages) + single-`<canvas>` Mushaf compositor
+│   │   ├── pageCache.ts        # Shared JS LRU page metadata cache + batch `get_pages` preloader
 │   │   ├── tauri.ts            # Typed Tauri `invoke()` wrappers + `assetBaseUrl()`
 │   │   ├── theme.ts            # `useResolvedTheme()` (live `prefers-color-scheme` for `system` mode)
 │   │   ├── updater.ts          # Zustand updater manager (`tauri-plugin-updater` + `tauri-plugin-process`)
 │   │   └── utils.ts            # `cn()`, Western Arabic numeral formatter (`toAr`), time formatting
 │   ├── state/atoms.ts          # Effect Atoms (`bootstrapAtom`, `pageAtomFamily`, `tafsirEntriesAtom`, `searchResultsAtom`)
-│   ├── store/useAyahStore.ts   # Zustand global store (settings, bookmarks, playbackConfig, UI state)
+│   ├── store/useAyahStore.ts   # Zustand global store (settings, debounced `saveLastPage`, bookmarks, playbackConfig, UI state)
 │   ├── components/
-│   │   ├── MushafView.tsx      # 15-line Mushaf image & reflow renderer, ornaments, RTL touch swipe, context menu triggers
+│   │   ├── MushafView.tsx      # Single-`<canvas>` 15-line Mushaf & reflow renderer, sliding spread window, CSS `cqw` ornaments, RTL touch swipe, context menu triggers
 │   │   ├── VerseContextMenu.tsx # Android-style right-click / long-touch verse menu (bookmarks, play, play until, tafsir, notes)
 │   │   ├── Sidebar.tsx         # Right column: docked top controls + Search, Suras, Parts, Bookmarks, Favorites, Notes, Khatmah + Audio dock
 │   │   ├── TafsirPanel.tsx     # Left column: docked utility controls + multi-Tafsir picker/reorder and rich formatted Tafsir content (selectable text)
@@ -38,17 +40,17 @@ AyahDesktop/
 │   ├── ayah-core/              # Pure Rust data layer (SQLite repos, CDN URLs, asset discovery, models)
 │   │   ├── src/
 │   │   │   ├── assets.rs       # Bundled font bytes + `locate_assets_dir()` & `user_data_dir()`
-│   │   │   ├── quran_repo.rs   # `quran.db` queries (pages, highlights, chapter headers, verses, search)
+│   │   │   ├── quran_repo.rs   # `quran.db` queries with `prepare_cached` & in-memory chapter map (pages, highlights, chapter headers, verses, search)
 │   │   │   ├── tafsir_repo.rs  # `ar-mokhtasar.db`, `en-saheeh.db`, downloaded tafsir books + `emphases`
 │   │   │   ├── audio.rs        # `audio.db` queries (reciters, tracks, 249k verse timings)
 │   │   │   ├── user_repo.rs    # User SQLite DB (settings, 4-color bookmarks, favorites, notes, khatmah)
 │   │   │   ├── cdn.rs          # Official Ayah CDN URL builders (MP3 audio & downloadable tafsir zips)
 │   │   │   └── models.rs       # Shared serde DTOs
 │   │   └── tests/core_tests.rs # Integration tests against bundled SQLite DBs
-│   └── ayah-desktop/           # Tauri backend logic (IPC commands, `ayah://` asset protocol, loopback HTTP Range audio server, debug MCP bridge)
+│   └── ayah-desktop/           # Tauri backend logic (async IPC commands, async cached `ayah://` asset protocol, loopback HTTP Range audio server, debug MCP bridge)
 │       └── src/
-│           ├── lib.rs          # `run(tauri::Context)`, `ayah://` handler, `127.0.0.1:0` HTTP 206 Range server, updater & debug `mcp-bridge`
-│           └── commands.rs     # All `#[tauri::command]` handlers
+│           ├── lib.rs          # `run(tauri::Context)`, async `ayah://` handler + PNG LRU cache, `127.0.0.1:0` HTTP 206 Range server, updater & debug `mcp-bridge`
+│           └── commands.rs     # All `#[tauri::command]` handlers (async cached `get_page`/`get_pages`, `get_tafsir`, `get_audio_download_status`, etc.)
 ├── src-tauri/                  # Thin Tauri v2 CLI shell
 │   ├── tauri.conf.json         # App metadata, `withGlobalTauri`, devUrl, frontendDist, icons, updater config, bundled `resources`
 │   ├── capabilities/default.json # Grants `core:default`, `mcp-bridge:default`, `updater:default`, `process:allow-restart`
@@ -91,11 +93,12 @@ Keep these user-specified requirements intact when modifying the UI:
    - UI font: **`Noto Naskh Arabic`** (`NotoNaskhArabic-Regular.ttf` / `NotoNaskhArabic-Bold.ttf`).
    - Numerals: **Western Arabic numerals (`0-9`)** everywhere in UI (`toAr()` returns `String(n)`), while Mushaf verse rosettes use the authentic `QuranNumbers` glyph font (`marker_code_point`).
    - Authentic Android Ayah terminology: `تشغيل إلى…`, `إعدادات التلاوة`, `نطاق التلاوة`, `بداية النطاق`, `نهاية النطاق`, `التكرار`, `تكرار الآية`, `تكرار النطاق`, `نهاية الصفحة`, `نهاية السورة`, `تلاوة مستمرة`.
-2. **Mushaf Rendering (`MushafView.tsx`):**
-   - Compact 15-line Mushaf grid (`1440 / 2400` page ratio) with each `1440 × 232` line PNG rendered at native unstretched proportions (`h-[145%]` centered in its row) so transparent top/bottom PNG margins overlap cleanly without stretching or wasted vertical spacing.
-   - Ornaments: `verse_marker` rosette with breathing padding (replaced by an orange star when the verse is favorited), `chapter_header` banner **only on empty lines (`lineHls.length === 0`) whose chapter has verses on that page** (filters out spurious 1405H end-of-chapter metadata like page 207 line 14), and `page_marker` footer aligned **right on odd pages, left on even pages**.
-   - Multi-row verse hover highlights all line segments of that verse together, restricted to mouse pointers (`pointerType === "mouse"`) so touch taps don't leave sticky hover states.
-   - Show a 15-line skeleton (`MushafPageSkeleton`) while a page is loading, and preload adjacent pages in the background.
+2. **Mushaf Rendering (`MushafView.tsx`, `mushafImageCache.ts`, `pageCache.ts`):**
+   - Compact 15-line Mushaf grid (`1440 / 2400` page ratio) compositing all 15 `1440 × 232` line PNGs onto a **single `<canvas>` per page** (`MushafPageCanvas`, logical `1440 × 2472` spanning `top: -1.5%; height: 103%` so top/bottom margins overlap cleanly without clipping or stretching, mirroring Android's `QuranPageImageView`).
+   - Direct canvas tinting via `source-in` (`--ink-color` per theme), clipped `source-atop` coloring for quarter stars (`۞`), and a reusable 1-line scratch canvas for colored Surah titles — zero per-image CSS `filter`s and zero duplicate `mask-image` fetches.
+   - Ornaments: `verse_marker` rosette sized via CSS container queries (`container-type: inline-size` + `cqw`, zero `ResizeObserver`) with breathing padding (replaced by an orange star when favorited), `chapter_header` banner **only on empty lines (`lineHls.length === 0`) whose chapter has verses on that page** (filters out spurious 1405H end-of-chapter metadata like page 207 line 14), and `page_marker` footer aligned **right on odd pages, left on even pages**.
+   - Multi-row verse hover highlights all line segments of that verse together via zero-re-render DOM class toggling (`.mushaf-hl-hover`), restricted to mouse pointers (`pointerType === "mouse"`) so touch taps don't leave sticky hover states.
+   - Sliding mounted spread window (`[prev, current, next]` with `aria-hidden` + `inert` on offscreen spreads, mirroring Android's `ViewPager2`) backed by a shared JS page cache (`pageCache.ts` + batch `get_pages`) and a bounded 16-page `ImageBitmap` LRU cache (`mushafImageCache.ts`, quantized to Retina-aware 160px width buckets). Show `MushafPageSkeleton` only if a page isn't cached yet.
 3. **Playback Rules (`AudioPlayerBar.tsx`, `TafsirPanel.tsx`, `PlaybackConfigDialog.tsx`):**
    - **Playback controls (Play/Pause, Stop, Prev/Next verse, Seek bar, Status) are ONLY visible and clickable when a track is active (`playingChapter != null`).**
    - **The ONLY way to start a track is via `استماع` (Play) or `تشغيل إلى…` (Play Until) after selecting a verse.** Neither `Space` nor `PlaybackConfigDialog` may start a track when idle.
@@ -114,6 +117,7 @@ Keep these user-specified requirements intact when modifying the UI:
 6. **Themes, Responsive Sidebars & Touch Support:**
    - Theme modes: `system` (`النظام`, live `prefers-color-scheme`), `light` (`نهاري`), `dark` (`ليلي`), `darker_night` (`ليلي داكن`).
    - Remember desktop sidebar open/closed preferences in `localStorage` (`ayah_pref_sidebar`, `ayah_pref_tafsir`); collapse into overlay drawers on narrow screens and restore desktop layout when maximized again.
+   - When either overlay sidebar (`Sidebar` or `TafsirPanel`) opens in compact mode, the backdrop scrim **dims (`bg-black/45`) without blurring** (no `backdrop-blur`).
    - **RTL touch swipe** on `MushafView`: swipe right (`dx > 0`) → next page, swipe left (`dx < 0`) → previous page, with damped live drag feedback and synthetic click suppression.
    - Overlay sidebars support swipe-to-dismiss; `@media (pointer: coarse)` enlarges tap targets (`min-height: 42px`) and slider thumbs (`20×20px`).
 
@@ -128,6 +132,11 @@ Keep these user-specified requirements intact when modifying the UI:
 - **WebKitGTK streaming audio quirks (`AudioPlayerBar.tsx`):**
   - Streaming MP3s over HTTPS often report `duration = 0/NaN/Infinity` initially — always fall back to `track.end_time` from `audio.db`.
   - WebKitGTK resets `currentTime` to `0` on initial stream start — `pendingSeekRef` re-applies the target verse timestamp across `loadedmetadata`, `playing`, and `timeupdate`.
+- **Page-turn performance conventions (keep intact):**
+  - Keep `ayah://` registered via `register_asynchronous_uri_scheme_protocol` (never synchronous main-thread `std::fs::read`), backed by the Rust `PngLruCache` and `Cache-Control: public, max-age=31536000, immutable`.
+  - Keep read IPC commands (`get_page`, `get_pages`, `get_tafsir`, `get_audio_stream`, `get_audio_download_status`) `async` via `spawn_blocking`, with `AppState.page_cache` caching immutable `MushafPageData`.
+  - Do not query Tafsir when `TafsirPanel` is closed (`open === false`), do not fetch full Surah audio timings on page turns when audio is idle (use cached `get_audio_download_status`), and keep `Sidebar`'s scrollable list skipped when `hidden` while keeping `<AudioPlayerBar>` mounted so playback continues uninterrupted.
+  - Keep Zustand selectors in `RootShell` and `ReaderPage` granular and persist `last_page` via debounced `saveLastPage()` so page turns never trigger unnecessary full-tree re-renders.
 - **Native `<select>` on Linux GTK dark mode:**
   - Never use raw `<select>` — GTK renders white-on-white dropdowns in dark themes. Always use our themed `src/components/ui/select.tsx`.
 - **Vite file watcher ignores (`vite.config.ts`):**
@@ -150,7 +159,7 @@ pnpm tauri dev
 # Frontend type-check + production bundle
 pnpm build
 
-# Rust workspace check & unit/integration tests (7 tests in ayah-core)
+# Rust workspace check & unit/integration tests (8 tests in ayah-core)
 cargo check --workspace
 cargo test --workspace
 ```
