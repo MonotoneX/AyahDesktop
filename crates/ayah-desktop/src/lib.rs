@@ -1,8 +1,10 @@
 mod commands;
 
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use ayah_core::assets::{
     audio_cache_dir, mushaf_line_image_path, FONT_HAFS_SMART, FONT_NOTO_SANS_ARABIC,
@@ -151,10 +153,80 @@ fn handle_audio_http_conn(mut stream: TcpStream, audio_cache_dir: &Path) -> std:
     Ok(())
 }
 
-fn serve_ayah_asset(assets_dir: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+/// Bounded in-memory LRU cache of Mushaf line PNG bytes (450 lines = 30 pages ≈ ~5 MB).
+struct PngLruCache {
+    capacity: usize,
+    tick: u64,
+    entries: HashMap<(i32, i32), (u64, Vec<u8>)>,
+}
+
+impl PngLruCache {
+    fn new(capacity: usize) -> Self {
+        Self {
+            capacity,
+            tick: 0,
+            entries: HashMap::with_capacity(capacity),
+        }
+    }
+
+    fn get(&mut self, key: (i32, i32)) -> Option<Vec<u8>> {
+        self.tick = self.tick.wrapping_add(1);
+        let tick = self.tick;
+        if let Some(entry) = self.entries.get_mut(&key) {
+            entry.0 = tick;
+            return Some(entry.1.clone());
+        }
+        None
+    }
+
+    fn insert(&mut self, key: (i32, i32), data: Vec<u8>) {
+        self.tick = self.tick.wrapping_add(1);
+        let tick = self.tick;
+        if self.entries.len() >= self.capacity && !self.entries.contains_key(&key) {
+            if let Some(&evict_key) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, (t, _))| *t)
+                .map(|(k, _)| k)
+            {
+                self.entries.remove(&evict_key);
+            }
+        }
+        self.entries.insert(key, (tick, data));
+    }
+}
+
+fn build_png_response(data: Vec<u8>) -> Response<Vec<u8>> {
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "image/png")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(
+            header::CACHE_CONTROL,
+            "public, max-age=31536000, immutable",
+        )
+        .body(data)
+        .unwrap()
+}
+
+fn not_found_response() -> Response<Vec<u8>> {
+    Response::builder()
+        .status(StatusCode::NOT_FOUND)
+        .header(header::CONTENT_TYPE, "text/plain")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .body(b"Not Found".to_vec())
+        .unwrap()
+}
+
+fn serve_ayah_asset_async(
+    assets_dir: Arc<PathBuf>,
+    png_cache: Arc<Mutex<PngLruCache>>,
+    request: Request<Vec<u8>>,
+    responder: tauri::UriSchemeResponder,
+) {
     let trimmed = request.uri().path().trim_start_matches('/');
 
-    // 1. Embedded fonts
+    // 1. Embedded fonts (static bytes — respond immediately)
     if let Some(font_name) = trimmed.strip_prefix("fonts/") {
         let bytes: Option<&'static [u8]> = match font_name {
             "NotoSansArabic.ttf" => Some(FONT_NOTO_SANS_ARABIC),
@@ -164,44 +236,58 @@ fn serve_ayah_asset(assets_dir: &Path, request: &Request<Vec<u8>>) -> Response<V
             _ => None,
         };
         if let Some(data) = bytes {
-            return Response::builder()
-                .status(StatusCode::OK)
-                .header(header::CONTENT_TYPE, "font/ttf")
-                .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-                .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
-                .body(data.to_vec())
-                .unwrap();
+            responder.respond(
+                Response::builder()
+                    .status(StatusCode::OK)
+                    .header(header::CONTENT_TYPE, "font/ttf")
+                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                    .header(
+                        header::CACHE_CONTROL,
+                        "public, max-age=31536000, immutable",
+                    )
+                    .body(data.to_vec())
+                    .unwrap(),
+            );
+            return;
         }
     }
 
-    // 2. Mushaf line PNGs
+    // 2. Mushaf line PNGs (LRU memory cache fast-path + off-main-thread disk I/O)
     if let Some(rest) = trimmed.strip_prefix("quran-images/") {
         let mut parts = rest.split('/');
         if let (Some(page_s), Some(file_s), None) = (parts.next(), parts.next(), parts.next()) {
             if let (Ok(page), Some(line_s)) = (page_s.parse::<i32>(), file_s.strip_suffix(".png")) {
                 if let Ok(line) = line_s.parse::<i32>() {
                     if (1..=604).contains(&page) && (1..=15).contains(&line) {
-                        let img_path = mushaf_line_image_path(assets_dir, page, line);
-                        if let Ok(data) = std::fs::read(&img_path) {
-                            return Response::builder()
-                                .status(StatusCode::OK)
-                                .header(header::CONTENT_TYPE, "image/png")
-                                .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-                                .header(header::CACHE_CONTROL, "public, max-age=86400")
-                                .body(data)
-                                .unwrap();
+                        if let Ok(mut cache) = png_cache.lock() {
+                            if let Some(cached) = cache.get((page, line)) {
+                                responder.respond(build_png_response(cached));
+                                return;
+                            }
                         }
+
+                        tauri::async_runtime::spawn_blocking(move || {
+                            let img_path = mushaf_line_image_path(&assets_dir, page, line);
+                            match std::fs::read(&img_path) {
+                                Ok(data) => {
+                                    if let Ok(mut cache) = png_cache.lock() {
+                                        cache.insert((page, line), data.clone());
+                                    }
+                                    responder.respond(build_png_response(data));
+                                }
+                                Err(_) => {
+                                    responder.respond(not_found_response());
+                                }
+                            }
+                        });
+                        return;
                     }
                 }
             }
         }
     }
 
-    Response::builder()
-        .status(StatusCode::NOT_FOUND)
-        .header(header::CONTENT_TYPE, "text/plain")
-        .body(b"Not Found".to_vec())
-        .unwrap()
+    responder.respond(not_found_response());
 }
 
 pub fn run(context: tauri::Context) {
@@ -209,21 +295,29 @@ pub fn run(context: tauri::Context) {
     let local_audio_port = start_local_audio_server(audio_dir.clone());
 
     let app_state = AppState::init(audio_dir, local_audio_port);
-    let assets_dir = app_state.assets_dir.clone();
+    let assets_dir = Arc::new(app_state.assets_dir.clone());
+    let png_cache = Arc::new(Mutex::new(PngLruCache::new(450)));
 
     let mut builder = tauri::Builder::default()
         .manage(app_state)
         .plugin(tauri_plugin_process::init())
-        .register_uri_scheme_protocol("ayah", move |_ctx, request| {
-            serve_ayah_asset(&assets_dir, &request)
+        .register_asynchronous_uri_scheme_protocol("ayah", move |_ctx, request, responder| {
+            serve_ayah_asset_async(
+                Arc::clone(&assets_dir),
+                Arc::clone(&png_cache),
+                request,
+                responder,
+            );
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_bootstrap,
             commands::get_page,
+            commands::get_pages,
             commands::get_verse_by_ref,
             commands::search_verses,
             commands::get_tafsir,
             commands::download_book,
+            commands::get_audio_download_status,
             commands::get_audio_stream,
             commands::download_chapter_audio,
             commands::toggle_favorite,

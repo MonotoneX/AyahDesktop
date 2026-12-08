@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, RwLock};
 
 use ayah_core::assets::{locate_assets_dir, user_data_dir};
 use ayah_core::audio::AudioRepository;
@@ -19,10 +19,11 @@ pub struct AppState {
     pub assets_dir: PathBuf,
     pub audio_cache_dir: PathBuf,
     pub local_audio_port: u16,
-    pub quran: Mutex<Option<QuranRepository>>,
-    pub tafsir: Mutex<TafsirRepository>,
-    pub audio: Mutex<Option<AudioRepository>>,
-    pub user: Mutex<UserRepository>,
+    pub quran: Arc<Mutex<Option<QuranRepository>>>,
+    pub page_cache: Arc<RwLock<Vec<Option<Arc<MushafPageData>>>>>,
+    pub tafsir: Arc<Mutex<TafsirRepository>>,
+    pub audio: Arc<Mutex<Option<AudioRepository>>>,
+    pub user: Arc<Mutex<UserRepository>>,
     pub cdn: CdnClient,
     pub startup_error: Option<String>,
 }
@@ -56,10 +57,11 @@ impl AppState {
             assets_dir,
             audio_cache_dir,
             local_audio_port,
-            quran: Mutex::new(quran),
-            tafsir: Mutex::new(tafsir),
-            audio: Mutex::new(audio),
-            user: Mutex::new(user),
+            quran: Arc::new(Mutex::new(quran)),
+            page_cache: Arc::new(RwLock::new(vec![None; 605])),
+            tafsir: Arc::new(Mutex::new(tafsir)),
+            audio: Arc::new(Mutex::new(audio)),
+            user: Arc::new(Mutex::new(user)),
             cdn: CdnClient::new(),
             startup_error,
         }
@@ -206,12 +208,99 @@ pub fn get_bootstrap(state: State<'_, AppState>) -> Result<BootstrapPayload, Str
 }
 
 #[tauri::command]
-pub fn get_page(page_number: i32, state: State<'_, AppState>) -> Result<MushafPageData, String> {
-    let quran_guard = state.quran.lock().map_err(|e| e.to_string())?;
-    let quran = quran_guard
-        .as_ref()
-        .ok_or_else(|| "قاعدة بيانات القرآن غير متوفرة".to_string())?;
-    quran.get_page(page_number).map_err(|e| e.to_string())
+pub async fn get_page(
+    page_number: i32,
+    state: State<'_, AppState>,
+) -> Result<MushafPageData, String> {
+    let page_num = page_number.clamp(1, 604) as usize;
+    if let Ok(cache) = state.page_cache.read() {
+        if let Some(cached) = &cache[page_num] {
+            return Ok((**cached).clone());
+        }
+    }
+
+    let quran_arc = Arc::clone(&state.quran);
+    let cache_arc = Arc::clone(&state.page_cache);
+    tokio::task::spawn_blocking(move || {
+        let quran_guard = quran_arc.lock().map_err(|e| e.to_string())?;
+        let quran = quran_guard
+            .as_ref()
+            .ok_or_else(|| "قاعدة بيانات القرآن غير متوفرة".to_string())?;
+        let data = quran.get_page(page_num as i32).map_err(|e| e.to_string())?;
+        if let Ok(mut cache) = cache_arc.write() {
+            cache[page_num] = Some(Arc::new(data.clone()));
+        }
+        Ok(data)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn get_pages(
+    page_numbers: Vec<i32>,
+    state: State<'_, AppState>,
+) -> Result<Vec<MushafPageData>, String> {
+    let clamped: Vec<usize> = page_numbers
+        .into_iter()
+        .map(|p| p.clamp(1, 604) as usize)
+        .collect();
+    if clamped.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut missing = Vec::new();
+    let mut results: Vec<Option<Arc<MushafPageData>>> = Vec::with_capacity(clamped.len());
+    {
+        let cache = state.page_cache.read().map_err(|e| e.to_string())?;
+        for &p in &clamped {
+            if let Some(cached) = &cache[p] {
+                results.push(Some(Arc::clone(cached)));
+            } else {
+                results.push(None);
+                if !missing.contains(&p) {
+                    missing.push(p);
+                }
+            }
+        }
+    }
+
+    if missing.is_empty() {
+        return Ok(results
+            .into_iter()
+            .flatten()
+            .map(|arc| (*arc).clone())
+            .collect());
+    }
+
+    let quran_arc = Arc::clone(&state.quran);
+    let cache_arc = Arc::clone(&state.page_cache);
+    tokio::task::spawn_blocking(move || {
+        let mut loaded = Vec::with_capacity(missing.len());
+        {
+            let quran_guard = quran_arc.lock().map_err(|e| e.to_string())?;
+            let quran = quran_guard
+                .as_ref()
+                .ok_or_else(|| "قاعدة بيانات القرآن غير متوفرة".to_string())?;
+            for &p in &missing {
+                let data = quran.get_page(p as i32).map_err(|e| e.to_string())?;
+                loaded.push((p, Arc::new(data)));
+            }
+        }
+        let mut cache = cache_arc.write().map_err(|e| e.to_string())?;
+        for (p, arc) in loaded {
+            cache[p] = Some(arc);
+        }
+        let mut out = Vec::with_capacity(clamped.len());
+        for &p in &clamped {
+            if let Some(arc) = &cache[p] {
+                out.push((**arc).clone());
+            }
+        }
+        Ok(out)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -245,22 +334,27 @@ pub fn search_verses(
 }
 
 #[tauri::command]
-pub fn get_tafsir(
+pub async fn get_tafsir(
     book_id: String,
     verse_id: Option<i32>,
     page_number: i32,
     state: State<'_, AppState>,
 ) -> Result<Vec<BookEntry>, String> {
-    let tafsir = state.tafsir.lock().map_err(|e| e.to_string())?;
-    if let Some(vid) = verse_id {
-        tafsir
-            .entries_for_verse(&book_id, vid)
-            .map_err(|e| e.to_string())
-    } else {
-        tafsir
-            .entries_for_page(&book_id, page_number)
-            .map_err(|e| e.to_string())
-    }
+    let tafsir_arc = Arc::clone(&state.tafsir);
+    tokio::task::spawn_blocking(move || {
+        let tafsir = tafsir_arc.lock().map_err(|e| e.to_string())?;
+        if let Some(vid) = verse_id {
+            tafsir
+                .entries_for_verse(&book_id, vid)
+                .map_err(|e| e.to_string())
+        } else {
+            tafsir
+                .entries_for_page(&book_id, page_number)
+                .map_err(|e| e.to_string())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -289,41 +383,73 @@ pub async fn download_book(
 }
 
 #[tauri::command]
-pub fn get_audio_stream(
+pub async fn get_audio_download_status(
+    reciter_id: String,
+    chapter_number: i32,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    let audio_arc = Arc::clone(&state.audio);
+    let cache_dir = state.audio_cache_dir.clone();
+    tokio::task::spawn_blocking(move || {
+        let audio_guard = audio_arc.lock().map_err(|e| e.to_string())?;
+        let Some(audio) = audio_guard.as_ref() else {
+            return Ok(false);
+        };
+        let Some(track) = audio
+            .get_track(&reciter_id, chapter_number)
+            .map_err(|e| e.to_string())?
+        else {
+            return Ok(false);
+        };
+        let file_name = CdnClient::audio_track_filename(chapter_number, track.version);
+        Ok(cache_dir.join(&reciter_id).join(&file_name).exists())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn get_audio_stream(
     reciter_id: String,
     chapter_number: i32,
     state: State<'_, AppState>,
 ) -> Result<AudioStreamInfo, String> {
-    let audio_guard = state.audio.lock().map_err(|e| e.to_string())?;
-    let audio = audio_guard
-        .as_ref()
-        .ok_or_else(|| "قاعدة بيانات الصوتيات غير متوفرة".to_string())?;
-    let track = audio
-        .get_track(&reciter_id, chapter_number)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "لا يتوفر تسجيل لهذه السورة للقارئ المختار".to_string())?;
-    let timings = audio
-        .get_timings(&track.track_id)
-        .map_err(|e| e.to_string())?;
-    let file_name = CdnClient::audio_track_filename(chapter_number, track.version);
-    let stream_url = CdnClient::audio_track_url(&reciter_id, chapter_number, track.version);
-    let local_file = state.audio_cache_dir.join(&reciter_id).join(&file_name);
-    let is_downloaded = local_file.exists();
-    let local_path_url = if is_downloaded {
-        Some(format!(
-            "http://127.0.0.1:{}/audio-cache/{reciter_id}/{file_name}",
-            state.local_audio_port
-        ))
-    } else {
-        None
-    };
-    Ok(AudioStreamInfo {
-        stream_url,
-        local_path_url,
-        is_downloaded,
-        track,
-        timings,
+    let audio_arc = Arc::clone(&state.audio);
+    let cache_dir = state.audio_cache_dir.clone();
+    let local_audio_port = state.local_audio_port;
+    tokio::task::spawn_blocking(move || {
+        let audio_guard = audio_arc.lock().map_err(|e| e.to_string())?;
+        let audio = audio_guard
+            .as_ref()
+            .ok_or_else(|| "قاعدة بيانات الصوتيات غير متوفرة".to_string())?;
+        let track = audio
+            .get_track(&reciter_id, chapter_number)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "لا يتوفر تسجيل لهذه السورة للقارئ المختار".to_string())?;
+        let timings = audio
+            .get_timings(&track.track_id)
+            .map_err(|e| e.to_string())?;
+        let file_name = CdnClient::audio_track_filename(chapter_number, track.version);
+        let stream_url = CdnClient::audio_track_url(&reciter_id, chapter_number, track.version);
+        let local_file = cache_dir.join(&reciter_id).join(&file_name);
+        let is_downloaded = local_file.exists();
+        let local_path_url = if is_downloaded {
+            Some(format!(
+                "http://127.0.0.1:{local_audio_port}/audio-cache/{reciter_id}/{file_name}"
+            ))
+        } else {
+            None
+        };
+        Ok(AudioStreamInfo {
+            stream_url,
+            local_path_url,
+            is_downloaded,
+            track,
+            timings,
+        })
     })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

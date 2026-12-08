@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -12,6 +13,7 @@ use crate::models::{
 /// Read-only repository backed by `assets/databases/quran.db`.
 pub struct QuranRepository {
     conn: Connection,
+    chapters_by_number: HashMap<i32, Chapter>,
 }
 
 impl QuranRepository {
@@ -19,7 +21,16 @@ impl QuranRepository {
         let path = db_path.as_ref();
         let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
             .with_context(|| format!("Failed to open Quran database at {}", path.display()))?;
-        Ok(Self { conn })
+        let mut repo = Self {
+            conn,
+            chapters_by_number: HashMap::with_capacity(114),
+        };
+        if let Ok(chapters) = repo.list_chapters() {
+            for ch in chapters {
+                repo.chapters_by_number.insert(ch.number, ch);
+            }
+        }
+        Ok(repo)
     }
 
     /// Loads all 114 Suras ordered by chapter number.
@@ -119,11 +130,12 @@ impl QuranRepository {
     /// Loads all data needed to render a Mushaf page (1..=604).
     pub fn get_page(&self, page_number: i32) -> Result<MushafPageData> {
         let page_num = page_number.clamp(1, 604);
-        let info: PageInfo = self.conn.query_row(
-            "SELECT number, is_right, part_number, quarter_id, chapter_numbers
-             FROM pages WHERE number = ?1",
-            [page_num],
-            |row| {
+        let info: PageInfo = {
+            let mut page_stmt = self.conn.prepare_cached(
+                "SELECT number, is_right, part_number, quarter_id, chapter_numbers
+                 FROM pages WHERE number = ?1",
+            )?;
+            page_stmt.query_row([page_num], |row| {
                 let raw_chapters: String = row.get(4)?;
                 let chapter_numbers: Vec<i32> =
                     serde_json::from_str(&raw_chapters).unwrap_or_default();
@@ -134,58 +146,69 @@ impl QuranRepository {
                     quarter_id: row.get(3)?,
                     chapter_numbers,
                 })
-            },
-        )?;
+            })?
+        };
 
-        let mut chapters = Vec::new();
+        let mut chapters = Vec::with_capacity(info.chapter_numbers.len());
         for &ch_num in &info.chapter_numbers {
-            if let Some(ch) = self.get_chapter(ch_num)? {
+            if let Some(ch) = self.chapters_by_number.get(&ch_num) {
+                chapters.push(ch.clone());
+            } else if let Some(ch) = self.get_chapter(ch_num)? {
                 chapters.push(ch);
             }
         }
 
-        let mut hdr_stmt = self.conn.prepare(
-            "SELECT page_number, chapter_number, line, center_x, center_y
-             FROM chapter_headers WHERE page_number = ?1 ORDER BY line ASC",
-        )?;
-        let chapter_headers = hdr_stmt
-            .query_map([page_num], |row| {
-                Ok(ChapterHeader {
-                    page_number: row.get(0)?,
-                    chapter_number: row.get(1)?,
-                    line: row.get(2)?,
-                    center_x: row.get(3)?,
-                    center_y: row.get(4)?,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let chapter_headers = {
+            let mut hdr_stmt = self.conn.prepare_cached(
+                "SELECT page_number, chapter_number, line, center_x, center_y
+                 FROM chapter_headers WHERE page_number = ?1 ORDER BY line ASC",
+            )?;
+            let out = hdr_stmt
+                .query_map([page_num], |row| {
+                    Ok(ChapterHeader {
+                        page_number: row.get(0)?,
+                        chapter_number: row.get(1)?,
+                        line: row.get(2)?,
+                        center_x: row.get(3)?,
+                        center_y: row.get(4)?,
+                    })
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            out
+        };
 
-        let mut v_stmt = self.conn.prepare(
-            "SELECT verse_id, human_readable_id, chapter_number, verse_number, page_number,
-                    part_number, quarter_id, section_id, text, text_without_tashkil,
-                    uthmanic_hafs_text, hafs_smart_text, searchable_text,
-                    marker_line, marker_x, marker_y, marker_code_point
-             FROM verses WHERE page_number = ?1 ORDER BY verse_id ASC",
-        )?;
-        let verses = v_stmt
-            .query_map([page_num], map_verse_row)?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let verses = {
+            let mut v_stmt = self.conn.prepare_cached(
+                "SELECT verse_id, human_readable_id, chapter_number, verse_number, page_number,
+                        part_number, quarter_id, section_id, text, text_without_tashkil,
+                        uthmanic_hafs_text, hafs_smart_text, searchable_text,
+                        marker_line, marker_x, marker_y, marker_code_point
+                 FROM verses WHERE page_number = ?1 ORDER BY verse_id ASC",
+            )?;
+            let out = v_stmt
+                .query_map([page_num], map_verse_row)?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            out
+        };
 
-        let mut hl_stmt = self.conn.prepare(
-            "SELECT verse_id, page_number, line, left_x, right_x
-             FROM verse_highlights WHERE page_number = ?1 ORDER BY line ASC, right_x DESC",
-        )?;
-        let highlights = hl_stmt
-            .query_map([page_num], |row| {
-                Ok(VerseHighlight {
-                    verse_id: row.get(0)?,
-                    page_number: row.get(1)?,
-                    line: row.get(2)?,
-                    left_x: row.get(3)?,
-                    right_x: row.get(4)?,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let highlights = {
+            let mut hl_stmt = self.conn.prepare_cached(
+                "SELECT verse_id, page_number, line, left_x, right_x
+                 FROM verse_highlights WHERE page_number = ?1 ORDER BY line ASC, right_x DESC",
+            )?;
+            let out = hl_stmt
+                .query_map([page_num], |row| {
+                    Ok(VerseHighlight {
+                        verse_id: row.get(0)?,
+                        page_number: row.get(1)?,
+                        line: row.get(2)?,
+                        left_x: row.get(3)?,
+                        right_x: row.get(4)?,
+                    })
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            out
+        };
 
         Ok(MushafPageData {
             info,
@@ -197,7 +220,7 @@ impl QuranRepository {
     }
 
     pub fn get_verse(&self, verse_id: i32) -> Result<Option<Verse>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT verse_id, human_readable_id, chapter_number, verse_number, page_number,
                     part_number, quarter_id, section_id, text, text_without_tashkil,
                     uthmanic_hafs_text, hafs_smart_text, searchable_text,
@@ -216,7 +239,7 @@ impl QuranRepository {
         chapter_number: i32,
         verse_number: i32,
     ) -> Result<Option<Verse>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT verse_id, human_readable_id, chapter_number, verse_number, page_number,
                     part_number, quarter_id, section_id, text, text_without_tashkil,
                     uthmanic_hafs_text, hafs_smart_text, searchable_text,
