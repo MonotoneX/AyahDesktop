@@ -357,7 +357,7 @@ export function SettingsDialog() {
               <div className="text-[0.8rem] text-[var(--text-muted)]">
                 الإصدار الحالي:{" "}
                 <span className="font-bold text-[var(--text)]" dir="ltr">
-                  {currentVersion ?? "0.1.2"}
+                  {currentVersion ?? "0.2.0"}
                 </span>
               </div>
             </div>
