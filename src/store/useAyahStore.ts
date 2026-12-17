@@ -83,6 +83,8 @@ interface AyahStoreState {
   selectedVerse: Verse | null;
   verseContextMenu: VerseContextMenuState | null;
   toast: string | null;
+  pageHistory: number[];
+  pageHistoryIndex: number;
 
   // Audio state
   playingChapter: number | null;
@@ -117,6 +119,10 @@ interface AyahStoreState {
   openVerseContextMenu: (verse: Verse, x: number, y: number) => void;
   closeVerseContextMenu: () => void;
   showToast: (msg: string) => void;
+  recordPageVisit: (page: number) => void;
+  goHistoryBack: () => number | null;
+  goHistoryForward: () => number | null;
+  jumpToHistoryIndex: (index: number) => number | null;
 
   requestPlayChapter: (chapterNumber: number, targetVerseId?: number | null) => void;
   requestPlayRange: (
@@ -221,6 +227,8 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   selectedVerse: null,
   verseContextMenu: null,
   toast: null,
+  pageHistory: [],
+  pageHistoryIndex: -1,
 
   playingChapter: null,
   playingVerseId: null,
@@ -354,6 +362,45 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
     if (toastTimer) clearTimeout(toastTimer);
     set({ toast: msg });
     toastTimer = setTimeout(() => set({ toast: null }), 2800);
+  },
+
+  recordPageVisit: (page) =>
+    set((s) => {
+      if (s.pageHistory[s.pageHistoryIndex] === page) return s;
+      const base =
+        s.pageHistoryIndex >= 0
+          ? s.pageHistory.slice(0, s.pageHistoryIndex + 1)
+          : [];
+      const next = [...base, page].slice(-10);
+      return {
+        pageHistory: next,
+        pageHistoryIndex: next.length - 1,
+      };
+    }),
+
+  goHistoryBack: () => {
+    const s = get();
+    if (s.pageHistoryIndex <= 0) return null;
+    const nextIdx = s.pageHistoryIndex - 1;
+    set({ pageHistoryIndex: nextIdx });
+    return s.pageHistory[nextIdx] ?? null;
+  },
+
+  goHistoryForward: () => {
+    const s = get();
+    if (s.pageHistoryIndex < 0 || s.pageHistoryIndex >= s.pageHistory.length - 1) {
+      return null;
+    }
+    const nextIdx = s.pageHistoryIndex + 1;
+    set({ pageHistoryIndex: nextIdx });
+    return s.pageHistory[nextIdx] ?? null;
+  },
+
+  jumpToHistoryIndex: (index) => {
+    const s = get();
+    if (index < 0 || index >= s.pageHistory.length) return null;
+    set({ pageHistoryIndex: index });
+    return s.pageHistory[index] ?? null;
   },
 
   requestPlayChapter: (chapterNumber, targetVerseId = null) =>

@@ -16,9 +16,11 @@ import {
   ChevronRight,
   Columns2,
   FileText,
+  History,
   Menu,
   PanelRightClose,
   Settings,
+  Undo2,
 } from "lucide-react";
 import { AudioPlayerBar } from "@/components/AudioPlayerBar";
 import { MushafView } from "@/components/MushafView";
@@ -152,6 +154,126 @@ function RootShell() {
   );
 }
 
+function PageHistoryControl({
+  onBack,
+  onJumpToIndex,
+}: {
+  onBack: () => void;
+  onJumpToIndex: (index: number) => void;
+}) {
+  const pageHistory = useAyahStore((s) => s.pageHistory);
+  const pageHistoryIndex = useAyahStore((s) => s.pageHistoryIndex);
+  const chapters = useAyahStore((s) => s.chapters);
+  const [open, setOpen] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const canGoBack = pageHistoryIndex > 0;
+
+  const chapterForPage = React.useCallback(
+    (page: number) => {
+      let match = chapters[0]?.arabic_title ?? "";
+      for (const ch of chapters) {
+        if (ch.start_page <= page) {
+          match = ch.arabic_title;
+        } else {
+          break;
+        }
+      }
+      return match;
+    },
+    [chapters]
+  );
+
+  return (
+    <div ref={containerRef} className="relative flex shrink-0 items-center gap-0.5">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7"
+        disabled={!canGoBack}
+        onClick={onBack}
+        title="الرجوع في السجل (Alt+→)"
+        aria-label="الرجوع في السجل"
+      >
+        <Undo2 className="h-3.5 w-3.5" />
+      </Button>
+      <Button
+        variant={open ? "accent" : "ghost"}
+        size="icon"
+        className="h-7 w-7"
+        disabled={pageHistory.length === 0}
+        onClick={() => setOpen((v) => !v)}
+        title="سجل الصفحات (آخر 10)"
+        aria-label="سجل الصفحات"
+        aria-expanded={open}
+      >
+        <History className="h-3.5 w-3.5" />
+      </Button>
+      {open && pageHistory.length > 0 && (
+        <div
+          role="menu"
+          className="absolute top-full left-0 z-50 mt-1.5 w-52 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-xl"
+        >
+          <div className="px-2.5 py-1.5 text-[0.74rem] font-bold text-muted-foreground">
+            سجل الصفحات ({toAr(pageHistory.length)}/10)
+          </div>
+          <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+            {[...pageHistory]
+              .map((page, idx) => ({ page, idx }))
+              .reverse()
+              .map(({ page, idx }) => {
+                const isCurrent = idx === pageHistoryIndex;
+                const sura = chapterForPage(page);
+                return (
+                  <button
+                    key={`${idx}-${page}`}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      onJumpToIndex(idx);
+                    }}
+                    className={cn(
+                      "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-right text-[0.82rem] transition-colors",
+                      isCurrent
+                        ? "bg-primary-soft font-bold text-primary"
+                        : "text-foreground hover:bg-surface-muted"
+                    )}
+                  >
+                    <span className="truncate">
+                      {sura ? `سورة ${sura}` : `صفحة ${toAr(page)}`}
+                    </span>
+                    <span className="shrink-0 text-[0.76rem] text-muted-foreground">
+                      ص {toAr(page)}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface PageSwitcherProps {
   pageInput: string;
   onPageInputChange: (value: string) => void;
@@ -246,8 +368,13 @@ function ReaderPage() {
   const selectVerse = useAyahStore((s) => s.selectVerse);
   const updateSettings = useAyahStore((s) => s.updateSettings);
   const saveLastPage = useAyahStore((s) => s.saveLastPage);
+  const recordPageVisit = useAyahStore((s) => s.recordPageVisit);
+  const goHistoryBack = useAyahStore((s) => s.goHistoryBack);
+  const goHistoryForward = useAyahStore((s) => s.goHistoryForward);
+  const jumpToHistoryIndex = useAyahStore((s) => s.jumpToHistoryIndex);
 
   const [pageInput, setPageInput] = React.useState(String(pageNumber));
+  const skipHistoryRecordRef = React.useRef(false);
   const [windowWidth, setWindowWidth] = React.useState(() => window.innerWidth);
   const [floatingVisible, setFloatingVisible] = React.useState(true);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -373,7 +500,39 @@ function ReaderPage() {
   React.useEffect(() => {
     setPageInput(String(pageNumber));
     saveLastPage(pageNumber);
-  }, [pageNumber, saveLastPage]);
+    if (skipHistoryRecordRef.current) {
+      skipHistoryRecordRef.current = false;
+    } else {
+      recordPageVisit(pageNumber);
+    }
+  }, [pageNumber, saveLastPage, recordPageVisit]);
+
+  const navigateFromHistory = React.useCallback(
+    (targetPage: number | null) => {
+      if (targetPage == null) return;
+      skipHistoryRecordRef.current = true;
+      void navigate({
+        to: "/page/$pageNumber",
+        params: { pageNumber: String(targetPage) },
+      });
+    },
+    [navigate]
+  );
+
+  const handleHistoryBack = React.useCallback(() => {
+    navigateFromHistory(goHistoryBack());
+  }, [goHistoryBack, navigateFromHistory]);
+
+  const handleHistoryForward = React.useCallback(() => {
+    navigateFromHistory(goHistoryForward());
+  }, [goHistoryForward, navigateFromHistory]);
+
+  const handleHistoryJump = React.useCallback(
+    (index: number) => {
+      navigateFromHistory(jumpToHistoryIndex(index));
+    },
+    [jumpToHistoryIndex, navigateFromHistory]
+  );
 
   const goToPage = React.useCallback(
     (targetPage: number, verse?: Verse | null) => {
@@ -457,6 +616,18 @@ function ReaderPage() {
       }
 
       if (isTyping) return;
+      if (e.altKey) {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          handleHistoryBack();
+          return;
+        }
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          handleHistoryForward();
+          return;
+        }
+      }
       const step = useAyahStore.getState().settings.dual_page ? 2 : 1;
       if (e.key === "ArrowLeft") {
         e.preventDefault();
@@ -468,7 +639,16 @@ function ReaderPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pageNumber, goToPage, setSidebarOpen, setTafsirOpen, selectVerse, updateSettings]);
+  }, [
+    pageNumber,
+    goToPage,
+    handleHistoryBack,
+    handleHistoryForward,
+    setSidebarOpen,
+    setTafsirOpen,
+    selectVerse,
+    updateSettings,
+  ]);
 
   const firstCh = pageData?.chapters?.[0];
   const step = dualPage ? 2 : 1;
@@ -491,13 +671,19 @@ function ReaderPage() {
           آية
         </span>
       </div>
-      <PageSwitcher
-        pageInput={pageInput}
-        onPageInputChange={setPageInput}
-        onPrev={() => goToPage(pageNumber - step)}
-        onNext={() => goToPage(pageNumber + step)}
-        onSubmitPage={(p) => goToPage(p)}
-      />
+      <div className="flex shrink-0 items-center gap-1">
+        <PageHistoryControl
+          onBack={handleHistoryBack}
+          onJumpToIndex={handleHistoryJump}
+        />
+        <PageSwitcher
+          pageInput={pageInput}
+          onPageInputChange={setPageInput}
+          onPrev={() => goToPage(pageNumber - step)}
+          onNext={() => goToPage(pageNumber + step)}
+          onSubmitPage={(p) => goToPage(p)}
+        />
+      </div>
     </div>
   );
 
@@ -598,6 +784,11 @@ function ReaderPage() {
               <Menu className="h-4 w-4" />
               <span className="hidden sm:inline">الفهرس</span>
             </Button>
+            <div className="h-4 w-px bg-line" aria-hidden="true" />
+            <PageHistoryControl
+              onBack={handleHistoryBack}
+              onJumpToIndex={handleHistoryJump}
+            />
             <div className="h-4 w-px bg-line" aria-hidden="true" />
             <PageSwitcher
               pageInput={pageInput}
