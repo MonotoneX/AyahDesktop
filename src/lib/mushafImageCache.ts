@@ -10,7 +10,7 @@ export const MUSHAF_LINE_HEIGHT = 232;
 /** 14 * 160 + 232 = 2472 logical px (36px above row 0 and 36px below row 14). */
 export const MUSHAF_CANVAS_HEIGHT = 2472;
 
-const MAX_DECODED_PAGES = 16;
+const MAX_DECODED_PAGES = 6;
 /** Empty transparent 1440x232 Mushaf line PNGs are ~148 bytes. */
 const EMPTY_PNG_BYTE_THRESHOLD = 200;
 
