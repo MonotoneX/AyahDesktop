@@ -96,6 +96,13 @@ function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
   );
 }
 
+const BOOKMARK_ICON_COLORS: Record<string, string> = {
+  blue: "#0085cc",
+  red: "#d64545",
+  green: "#2e9e62",
+  amber: "#d99b26",
+};
+
 interface MushafPageCanvasProps {
   pageNumber: number;
   bucketWidth: number;
@@ -574,24 +581,22 @@ const MushafPageCard = React.memo(function MushafPageCard({
           {indexed.lines.map(({ lineIdx, markers }) =>
             markers.map((v) => {
               const isFav = favoriteIds.has(v.verse_id);
+              const bmColor = bmByVerse.get(v.verse_id);
               const topPct =
                 ((lineIdx * 160 - 36 + (v.marker_y ?? 0.5) * 232) / 2400) * 100;
               return (
                 <span
                   key={`mk-${v.verse_id}`}
-                  className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center px-[5px]"
+                  className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center"
                   style={{
                     left: `${(v.marker_x ?? 0.5) * 100}%`,
                     top: `${topPct}%`,
-                    height: "6.9278cqw",
+                    width: "5.7cqw",
+                    height: "5.7cqw",
                   }}
                 >
                   <span
-                    className="relative inline-flex items-center justify-center"
-                    style={{
-                      width: "6.9278cqw",
-                      height: "6.9278cqw",
-                    }}
+                    className="relative inline-flex h-full w-full items-center justify-center"
                   >
                     <img
                       src={verseMarkerImg}
@@ -599,13 +604,27 @@ const MushafPageCard = React.memo(function MushafPageCard({
                       draggable={false}
                       className="absolute inset-0 h-full w-full object-contain opacity-90"
                     />
-                    {isFav ? (
+                    {bmColor ? (
                       <svg
                         viewBox="0 0 24 24"
                         className="relative z-10"
                         style={{
-                          width: "3.0482cqw",
-                          height: "3.0482cqw",
+                          width: "2.5cqw",
+                          height: "2.5cqw",
+                        }}
+                      >
+                        <path
+                          d="M6 3h12a1.5 1.5 0 0 1 1.5 1.5v16.8a.6.6 0 0 1-.95.48L12 17.1l-6.55 4.68a.6.6 0 0 1-.95-.48V4.5A1.5 1.5 0 0 1 6 3z"
+                          fill={BOOKMARK_ICON_COLORS[bmColor] ?? "#d99b26"}
+                        />
+                      </svg>
+                    ) : isFav ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="relative z-10"
+                        style={{
+                          width: "2.65cqw",
+                          height: "2.65cqw",
                         }}
                       >
                         <path
@@ -619,7 +638,7 @@ const MushafPageCard = React.memo(function MushafPageCard({
                     ) : (
                       <span
                         className="font-numbers relative z-10 whitespace-nowrap leading-none text-mushaf-ink"
-                        style={{ fontSize: "4.35cqw" }}
+                        style={{ fontSize: "5.5cqw" }}
                       >
                         {v.marker_code_point}
                       </span>
@@ -841,8 +860,14 @@ export function MushafView({
     return list;
   }, [rightNum, step, dualPage]);
 
-  // Touch swipe state for RTL Mushaf page turning
+  // Touch & mouse drag swipe state for RTL Mushaf page turning
   const touchStartRef = React.useRef<{
+    x: number;
+    y: number;
+    time: number;
+    axis: "none" | "x" | "y";
+  } | null>(null);
+  const mouseDragRef = React.useRef<{
     x: number;
     y: number;
     time: number;
@@ -947,12 +972,88 @@ export function MushafView({
     setDragOffsetX(0);
   };
 
+  const finishMouseDrag = React.useCallback(
+    (clientX: number) => {
+      const start = mouseDragRef.current;
+      mouseDragRef.current = null;
+      setIsDragging(false);
+      setDragOffsetX(0);
+
+      if (!start || start.axis !== "x") return;
+
+      const dx = clientX - start.x;
+      const dt = Math.max(1, performance.now() - start.time);
+      const velocity = Math.abs(dx) / dt;
+
+      // Suppress trailing click after any horizontal mouse drag
+      suppressClickUntilRef.current = performance.now() + 220;
+
+      if (Math.abs(dx) >= 55 || (Math.abs(dx) >= 28 && velocity >= 0.35)) {
+        if (dx > 0) {
+          onNextPage();
+        } else {
+          onPrevPage();
+        }
+      }
+    },
+    [onNextPage, onPrevPage]
+  );
+
+  React.useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      const start = mouseDragRef.current;
+      if (!start) return;
+      if ((e.buttons & 1) === 0) {
+        finishMouseDrag(e.clientX);
+        return;
+      }
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+
+      if (start.axis === "none") {
+        if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+        start.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+      }
+
+      if (start.axis === "x") {
+        setIsDragging(true);
+        const damped = Math.max(-130, Math.min(130, dx * 0.45));
+        setDragOffsetX(damped);
+      }
+    };
+
+    const onMouseUp = (e: MouseEvent) => {
+      if (!mouseDragRef.current) return;
+      finishMouseDrag(e.clientX);
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+  }, [finishMouseDrag]);
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select, button, a")) return;
+    mouseDragRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      time: performance.now(),
+      axis: "none",
+    };
+  };
+
   return (
     <section
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchCancel}
+      onMouseDown={handleMouseDown}
       onClickCapture={(e) => {
         if (performance.now() < suppressClickUntilRef.current) {
           e.stopPropagation();
@@ -963,7 +1064,10 @@ export function MushafView({
         selectVerse(null);
         onBackgroundClick?.();
       }}
-      className="flex min-h-0 min-w-0 flex-1 touch-pan-y flex-col overflow-y-auto overflow-x-hidden px-3 py-2.5 sm:px-6 sm:py-3.5"
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 touch-pan-y flex-col overflow-y-auto overflow-x-hidden px-3 py-2.5 sm:px-6 sm:py-3.5",
+        isDragging && "cursor-grabbing select-none"
+      )}
     >
       <div className="relative my-auto w-full shrink-0">
         {spreads.map((sp) => (
