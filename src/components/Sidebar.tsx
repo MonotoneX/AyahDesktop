@@ -3,7 +3,6 @@ import { useAtom, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Search, Trash2, X } from "lucide-react";
 import {
-  type BookmarkColor,
   type Chapter,
   type Verse,
   tauriInvoke,
@@ -111,26 +110,6 @@ export const Sidebar = React.memo(function Sidebar({
 
   const chapterName = (num: number) =>
     chapters.find((c) => c.number === num)?.arabic_title ?? "";
-
-  const handleAddBookmark = async (color: BookmarkColor) => {
-    let target = selectedVerse;
-    if (!target) {
-      const pg = await tauriInvoke<{ verses: Verse[] }>("get_page", {
-        pageNumber: currentPage,
-      }).catch(() => null);
-      target = pg?.verses?.[0] ?? null;
-    }
-    if (!target) return;
-    const updated = await tauriInvoke<typeof bookmarks>("set_bookmark", {
-      color,
-      verseId: target.verse_id,
-      pageNumber: target.page_number,
-      chapterNumber: target.chapter_number,
-      verseNumber: target.verse_number,
-    });
-    setBookmarks(updated);
-    showToast(`تم حفظ الفاصل عند صفحة ${toAr(target.page_number)}`);
-  };
 
   const renderSuraItem = (ch: Chapter) => {
     const isCurrent = activeChapters.includes(ch.number);
@@ -360,28 +339,6 @@ export const Sidebar = React.memo(function Sidebar({
           ))
         ) : activeTab === "bookmarks" ? (
           <div className="flex flex-col gap-2.5">
-            <div className="grid grid-cols-4 gap-1.5">
-              {(
-                [
-                  ["blue", "الأزرق", "bg-[#0085cc]"],
-                  ["red", "الأحمر", "bg-[#d64545]"],
-                  ["green", "الأخضر", "bg-[#2e9e62]"],
-                  ["amber", "الذهبي", "bg-[#d99b26]"],
-                ] as const
-              ).map(([col, lbl, cls]) => (
-                <button
-                  key={col}
-                  type="button"
-                  onClick={() => handleAddBookmark(col)}
-                  className={cn(
-                    "cursor-pointer rounded-lg py-1.5 text-[0.78rem] font-bold text-white transition-opacity hover:opacity-90",
-                    cls
-                  )}
-                >
-                  + {lbl}
-                </button>
-              ))}
-            </div>
             {bookmarks.length === 0 ? (
               <div className="py-8 text-center text-[0.88rem] text-muted-foreground">
                 لا توجد فواصل محفوظة بعد.
