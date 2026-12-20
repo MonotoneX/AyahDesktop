@@ -1,6 +1,6 @@
 import { assetBaseUrl } from "@/lib/tauri";
 
-export type DecodedLineImage = ImageBitmap | HTMLImageElement;
+export type DecodedLineImage = ImageBitmap | HTMLImageElement | HTMLCanvasElement;
 export type DecodedPageLines = Array<DecodedLineImage | null>;
 
 /** Native Mushaf PNG dimensions & layout math (matches 15-line 1440x2400 grid with 36px top/bottom overlap). */
@@ -10,65 +10,48 @@ export const MUSHAF_LINE_HEIGHT = 232;
 /** 14 * 160 + 232 = 2472 logical px (36px above row 0 and 36px below row 14). */
 export const MUSHAF_CANVAS_HEIGHT = 2472;
 
-const MAX_DECODED_PAGES = 6;
 /** Empty transparent 1440x232 Mushaf line PNGs are ~148 bytes. */
 const EMPTY_PNG_BYTE_THRESHOLD = 200;
 
-const decodedPageCache = new Map<string, DecodedPageLines>();
-const inFlightLoads = new Map<string, Promise<DecodedPageLines>>();
-
 let supportsFetchCustomScheme = true;
-let supportsBitmapResize = typeof createImageBitmap === "function";
 let headerScratchCanvas: HTMLCanvasElement | null = null;
-
-function cacheKey(pageNumber: number, bucketWidth: number): string {
-  return `${pageNumber}@${bucketWidth}`;
-}
+let downscaleMidCanvas: HTMLCanvasElement | null = null;
 
 /**
- * Quantizes target CSS width * DPR into 160px buckets (480..1440) so decoded
- * bitmaps stay Retina-crisp while avoiding cache invalidation on minor resizes.
+ * Quantizes target CSS width * effective DPR into 160px buckets (480..1440).
+ * Enforces at least 1.5x supersampling on 1x displays so the final CSS canvas
+ * downscale stays strictly below 2x (preventing aliasing on older WebKitGTK/Skia
+ * compositors such as Ubuntu 22.04 AppImages) while keeping memory bounded.
  */
 export function quantizeMushafWidth(targetCssWidthPx: number): number {
   const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-  const physical = Math.max(480, Math.ceil(targetCssWidthPx * dpr));
+  const effectiveScale = Math.max(dpr, 1.5);
+  const physical = Math.max(480, Math.ceil(targetCssWidthPx * effectiveScale));
   return Math.min(MUSHAF_NATIVE_WIDTH, Math.ceil(physical / 160) * 160);
 }
 
-function closeDecodedLines(lines: DecodedPageLines) {
+export function releaseDecodedLines(lines: DecodedPageLines): void {
   for (const item of lines) {
-    if (item && typeof ImageBitmap !== "undefined" && item instanceof ImageBitmap) {
+    if (!item) continue;
+    if (typeof ImageBitmap !== "undefined" && item instanceof ImageBitmap) {
       try {
         item.close();
       } catch {
         // ignore already-closed bitmap
       }
+    } else if (item instanceof HTMLCanvasElement) {
+      item.width = 0;
+      item.height = 0;
     }
   }
 }
 
 function isLineUsable(item: DecodedLineImage | null): item is DecodedLineImage {
   if (!item) return false;
-  if (typeof ImageBitmap !== "undefined" && item instanceof ImageBitmap) {
-    return item.width > 0 && item.height > 0;
+  if (item instanceof HTMLImageElement) {
+    return item.naturalWidth > 0;
   }
-  return (item as HTMLImageElement).naturalWidth > 0;
-}
-
-function storeDecodedPage(key: string, lines: DecodedPageLines) {
-  const existing = decodedPageCache.get(key);
-  if (existing && existing !== lines) {
-    closeDecodedLines(existing);
-    decodedPageCache.delete(key);
-  }
-  while (decodedPageCache.size >= MAX_DECODED_PAGES) {
-    const oldestKey = decodedPageCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    const evicted = decodedPageCache.get(oldestKey);
-    decodedPageCache.delete(oldestKey);
-    if (evicted) closeDecodedLines(evicted);
-  }
-  decodedPageCache.set(key, lines);
+  return item.width > 0 && item.height > 0;
 }
 
 function loadViaImageElement(url: string): Promise<HTMLImageElement | null> {
@@ -91,6 +74,74 @@ function loadViaImageElement(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
+/**
+ * Progressively downscales a native 1440x232 Mushaf line bitmap in <=2x steps
+ * using Canvas2D (`imageSmoothingQuality = "high"`), avoiding single-pass >2x
+ * downscales and WebKitGTK 2.50's `createImageBitmap({ resizeWidth })` aliasing.
+ * Closes the full-resolution source bitmap immediately once downscaled.
+ */
+function downscaleLineBitmap(
+  source: ImageBitmap,
+  bucketWidth: number
+): DecodedLineImage {
+  if (bucketWidth >= source.width) {
+    return source;
+  }
+
+  const targetW = bucketWidth;
+  const targetH = Math.max(
+    1,
+    Math.round((source.height * bucketWidth) / source.width)
+  );
+
+  try {
+    let curSource: CanvasImageSource = source;
+    let curW = source.width;
+    let curH = source.height;
+
+    // Step down by at most 2x per pass so bilinear/Skia sampling never aliases
+    while (curW > targetW * 2) {
+      const nextW = Math.max(targetW, Math.ceil(curW / 2));
+      const nextH = Math.max(targetH, Math.ceil(curH / 2));
+      const mid: HTMLCanvasElement =
+        curSource === downscaleMidCanvas
+          ? document.createElement("canvas")
+          : (downscaleMidCanvas ??= document.createElement("canvas"));
+      if (mid.width < nextW || mid.height < nextH) {
+        mid.width = nextW;
+        mid.height = nextH;
+      }
+      const mctx = mid.getContext("2d");
+      if (!mctx) return source;
+      mctx.clearRect(0, 0, nextW, nextH);
+      mctx.imageSmoothingEnabled = true;
+      mctx.imageSmoothingQuality = "high";
+      mctx.drawImage(curSource, 0, 0, curW, curH, 0, 0, nextW, nextH);
+      curSource = mid;
+      curW = nextW;
+      curH = nextH;
+    }
+
+    const dst = document.createElement("canvas");
+    dst.width = targetW;
+    dst.height = targetH;
+    const dctx = dst.getContext("2d");
+    if (!dctx) return source;
+    dctx.imageSmoothingEnabled = true;
+    dctx.imageSmoothingQuality = "high";
+    dctx.drawImage(curSource, 0, 0, curW, curH, 0, 0, targetW, targetH);
+
+    try {
+      source.close();
+    } catch {
+      // ignore already-closed bitmap
+    }
+    return dst;
+  } catch {
+    return source;
+  }
+}
+
 async function loadSingleLine(
   url: string,
   bucketWidth: number
@@ -104,17 +155,8 @@ async function loadSingleLine(
       if (blob.size <= EMPTY_PNG_BYTE_THRESHOLD) {
         return null;
       }
-      if (supportsBitmapResize && bucketWidth < MUSHAF_NATIVE_WIDTH) {
-        try {
-          return await createImageBitmap(blob, {
-            resizeWidth: bucketWidth,
-            resizeQuality: "high",
-          });
-        } catch {
-          supportsBitmapResize = false;
-        }
-      }
-      return await createImageBitmap(blob);
+      const decoded = await createImageBitmap(blob);
+      return downscaleLineBitmap(decoded, bucketWidth);
     } catch {
       // Custom scheme fetch may be disallowed on some platforms; fall back permanently
       supportsFetchCustomScheme = false;
@@ -123,63 +165,22 @@ async function loadSingleLine(
   return loadViaImageElement(url);
 }
 
-/** Synchronous LRU lookup (touches recency) so preloaded pages paint on frame 0. */
-export function getCachedPageLinesSync(
-  pageNumber: number,
-  bucketWidth: number
-): DecodedPageLines | null {
-  const key = cacheKey(pageNumber, bucketWidth);
-  const hit = decodedPageCache.get(key);
-  if (!hit) return null;
-  // Touch LRU recency
-  decodedPageCache.delete(key);
-  decodedPageCache.set(key, hit);
-  return hit;
-}
-
-/** Loads & decodes all 15 line images for a page in parallel, with deduplication & LRU caching. */
+/**
+ * Loads & decodes all 15 line images for a page in parallel (backed by Rust's
+ * compressed `PngLruCache`). Callers must release the returned bitmaps via
+ * `releaseDecodedLines()` immediately after compositing onto `<canvas>`.
+ */
 export function loadPageLines(
   pageNumber: number,
   bucketWidth: number
 ): Promise<DecodedPageLines> {
   const clamped = Math.max(1, Math.min(604, pageNumber));
-  const key = cacheKey(clamped, bucketWidth);
-  const cached = getCachedPageLinesSync(clamped, bucketWidth);
-  if (cached) {
-    return Promise.resolve(cached);
-  }
-
-  const pending = inFlightLoads.get(key);
-  if (pending) {
-    return pending;
-  }
-
   const baseUrl = assetBaseUrl();
-  const promise = Promise.all(
+  return Promise.all(
     Array.from({ length: 15 }, (_, idx) =>
       loadSingleLine(`${baseUrl}/quran-images/${clamped}/${idx + 1}.png`, bucketWidth)
     )
-  )
-    .then((lines) => {
-      storeDecodedPage(key, lines);
-      inFlightLoads.delete(key);
-      return lines;
-    })
-    .catch((err) => {
-      inFlightLoads.delete(key);
-      throw err;
-    });
-
-  inFlightLoads.set(key, promise);
-  return promise;
-}
-
-/** Warms the decoded LRU cache for an adjacent page in the background. */
-export function preloadPageLines(pageNumber: number, bucketWidth: number): void {
-  if (pageNumber < 1 || pageNumber > 604) return;
-  const key = cacheKey(pageNumber, bucketWidth);
-  if (decodedPageCache.has(key) || inFlightLoads.has(key)) return;
-  void loadPageLines(pageNumber, bucketWidth).catch(() => {});
+  );
 }
 
 export interface CanvasQuarterStar {

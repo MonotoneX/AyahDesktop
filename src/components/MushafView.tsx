@@ -10,11 +10,10 @@ import chapterHeaderDark from "@/assets/ornaments/chapter_header_dark.png";
 import quarterMarkersData from "@/data/quarterMarkers.json";
 import {
   type CanvasQuarterStar,
-  getCachedPageLinesSync,
   loadPageLines,
   paintMushafPageCanvas,
-  preloadPageLines,
   quantizeMushafWidth,
+  releaseDecodedLines,
 } from "@/lib/mushafImageCache";
 import { getCachedPageSync, preloadPagesData } from "@/lib/pageCache";
 import {
@@ -115,7 +114,8 @@ interface MushafPageCanvasProps {
 /**
  * Single `<canvas>` compositor for all 15 Mushaf line PNGs (mirroring Android's
  * `QuranPageImageView.onDraw()` + `ALPHA_8` hardware tinting):
- * - Paints synchronously on frame 0 when decoded bitmaps are already in the LRU cache
+ * - Relies on the mounted `[prev, current, next]` sliding spread canvases and Rust's
+ *   compressed `PngLruCache` so decoded line bitmaps are released immediately after paint
  * - Eliminates 15 DOM `<img>` nodes, 15 dark-mode CSS filters, and duplicate mask fetches
  */
 const MushafPageCanvas = React.memo(function MushafPageCanvas({
@@ -140,17 +140,15 @@ const MushafPageCanvas = React.memo(function MushafPageCanvas({
       quarterStar,
     };
 
-    const cached = getCachedPageLinesSync(pageNumber, bucketWidth);
-    if (cached) {
-      paintMushafPageCanvas(canvas, cached, paintOptions);
-      return;
-    }
-
     void loadPageLines(pageNumber, bucketWidth).then((lines) => {
-      if (cancelled) return;
-      const el = canvasRef.current;
-      if (!el) return;
-      paintMushafPageCanvas(el, lines, paintOptions);
+      try {
+        if (cancelled) return;
+        const el = canvasRef.current;
+        if (!el) return;
+        paintMushafPageCanvas(el, lines, paintOptions);
+      } finally {
+        releaseDecodedLines(lines);
+      }
     });
 
     return () => {
@@ -832,8 +830,6 @@ export function MushafView({
   onBackgroundClick,
 }: MushafViewProps) {
   const dualPage = useAyahStore((s) => s.settings.dual_page);
-  const mushafZoom = useAyahStore((s) => s.settings.mushaf_zoom || 1);
-  const renderMode = useAyahStore((s) => s.settings.render_mode);
   const selectVerse = useAyahStore((s) => s.selectVerse);
 
   const step = dualPage ? 2 : 1;
@@ -877,11 +873,8 @@ export function MushafView({
   const [dragOffsetX, setDragOffsetX] = React.useState(0);
   const [isDragging, setIsDragging] = React.useState(false);
 
-  // Batch-preload metadata (1 IPC call) & pre-decode line bitmaps for nearby spreads
+  // Batch-preload page metadata (1 IPC call) for nearby spreads so cards never flash skeletons
   React.useEffect(() => {
-    const baseWidthPx = dualPage ? 480 : 580;
-    const bucketWidth = quantizeMushafWidth(Math.round(baseWidthPx * mushafZoom));
-
     // Preload ±1 and ±2 spreads (skipping pages already displayed in the active spread)
     const candidatePages: number[] = [];
     for (const offset of [step, -step, step * 2, -step * 2]) {
@@ -892,15 +885,10 @@ export function MushafView({
 
     const timer = setTimeout(() => {
       void preloadPagesData(candidatePages);
-      if (renderMode === "mushaf_images") {
-        for (const p of candidatePages) {
-          preloadPageLines(p, bucketWidth);
-        }
-      }
     }, 35);
 
     return () => clearTimeout(timer);
-  }, [rightNum, dualPage, step, mushafZoom, renderMode]);
+  }, [rightNum, dualPage, step]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     if (e.touches.length !== 1) {
