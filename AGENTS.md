@@ -2,6 +2,9 @@
 
 This file captures the architecture, domain conventions, build workflows, and technical gotchas for **AyahDesktop**, an Arabic-first cross-platform desktop port of the Android **Ayah** (`com.ayah` v7.8.2) Quran application built with **Rust + Tauri v2 + React 19**.
 
+> **Agent Responsibility — Keep `AGENTS.md` Up to Date:**
+> Every agent working in this repository is responsible for keeping this file accurate and current. Whenever your changes add, modify, or remove features, architecture, IPC commands, asset packs, UX conventions, build workflows, or technical gotchas, **update `AGENTS.md` in the same task before finishing** so it always reflects the live codebase.
+
 ---
 
 ## 1. Repository Layout & Architecture
@@ -18,39 +21,39 @@ AyahDesktop/
 │   ├── router.tsx              # TanStack Router (memory history) + RootShell & ReaderPage
 │   ├── index.css               # Themes, Noto Naskh Arabic fonts, Mushaf fonts, touch CSS
 │   ├── lib/
-│   │   ├── mushafImageCache.ts # Off-main-thread `createImageBitmap` LRU cache (16 pages) + single-`<canvas>` Mushaf compositor
-│   │   ├── pageCache.ts        # Shared JS LRU page metadata cache + batch `get_pages` preloader
+│   │   ├── mushafImageCache.ts # Single-`<canvas>` compositors for both King Abdullah 15-line PNGs (`MushafPageCanvas`) and King Fahd 1405H full-page PNGs (`KingFahdPageCanvas`)
+│   │   ├── pageCache.ts        # Shared JS layout-keyed (`${layout}:${page}`) LRU page metadata cache + batch `get_pages` preloader
 │   │   ├── tauri.ts            # Typed Tauri `invoke()` wrappers + `assetBaseUrl()`
 │   │   ├── theme.ts            # `useResolvedTheme()` (live `prefers-color-scheme` for `system` mode)
 │   │   ├── updater.ts          # Zustand updater manager (`tauri-plugin-updater` + `tauri-plugin-process`)
 │   │   └── utils.ts            # `cn()`, Western Arabic numeral formatter (`toAr`), time formatting
-│   ├── state/atoms.ts          # Effect Atoms (`bootstrapAtom`, `pageAtomFamily`, `tafsirEntriesAtom`, `searchResultsAtom`)
-│   ├── store/useAyahStore.ts   # Zustand global store (settings, debounced `saveLastPage`, bookmarks, playbackConfig, UI state)
+│   ├── state/atoms.ts          # Effect Atoms (`bootstrapAtom`, layout-keyed `pageAtomFamily`, `tafsirEntriesAtom`, `searchResultsAtom`)
+│   ├── store/useAyahStore.ts   # Zustand global store (settings, active Mushaf layout & download progress, debounced `saveLastPage`, bookmarks, playbackConfig, UI state)
 │   ├── components/
-│   │   ├── MushafView.tsx      # Single-`<canvas>` 15-line Mushaf & reflow renderer, sliding spread window, CSS `cqw` ornaments, RTL touch swipe, context menu triggers
+│   │   ├── MushafView.tsx      # Dual-layout single-`<canvas>` Mushaf (`king_abdullah` 15-line & `king_fahd_1405` full-page) & reflow renderer, sliding spread window, CSS `cqw` ornaments, RTL touch swipe, context menu triggers
 │   │   ├── VerseContextMenu.tsx # Android-style right-click / long-touch verse menu (bookmarks, play, play until, tafsir, notes)
 │   │   ├── Sidebar.tsx         # Right column: docked top controls + Search, Suras, Parts, Bookmarks, Favorites, Notes, Khatmah + Audio dock
 │   │   ├── TafsirPanel.tsx     # Left column: docked utility controls + multi-Tafsir picker/reorder and rich formatted Tafsir content (selectable text)
 │   │   ├── AudioPlayerBar.tsx  # Right-column audio dock + range/repeat playback engine
 │   │   ├── PlayUntilDialog.tsx # "تشغيل إلى…" stop-target dialog (page/sura/continuous/custom)
 │   │   ├── PlaybackConfigDialog.tsx # "إعدادات التلاوة" range + per-verse & per-range repeat dialog
-│   │   ├── SettingsDialog.tsx  # Theme, zoom, font scale, render mode, auto-hide toggle, backup import/export, in-app updates
+│   │   ├── SettingsDialog.tsx  # Theme, Mushaf edition switcher (on-demand King Fahd 1405H download/delete), colored chapter headers toggle & legend, zoom, font scale, render mode, auto-hide toggle, backup import/export, in-app updates
 │   │   └── ui/                 # shadcn-style themed primitives (`button`, `dialog`, `input`, `select`, `slider`, `switch`)
 ├── crates/
-│   ├── ayah-core/              # Pure Rust data layer (SQLite repos, CDN URLs, asset discovery, models)
+│   ├── ayah-core/              # Pure Rust data layer (SQLite repos, CDN/GitHub downloaders, asset discovery, models)
 │   │   ├── src/
-│   │   │   ├── assets.rs       # Bundled font bytes + `locate_assets_dir()` & `user_data_dir()`
-│   │   │   ├── quran_repo.rs   # `quran.db` queries with `prepare_cached` & in-memory chapter map (pages, highlights, chapter headers, verses, search)
-│   │   │   ├── tafsir_repo.rs  # `ar-mokhtasar.db`, `en-saheeh.db`, downloaded tafsir books + `emphases`
+│   │   │   ├── assets.rs       # Bundled font bytes, `locate_assets_dir()`, `user_data_dir()`, and `king_fahd_1405_dir()` helpers
+│   │   │   ├── quran_repo.rs   # `quran.db` queries (`QuranRepository`) + King Fahd 1405H overlay (`Madani1405Overlay` backed by `madani_1405.db`)
+│   │   │   ├── tafsir_repo.rs  # `ar-mokhtasar.db`, `en-saheeh.db`, downloaded tafsir books + `emphases` + layout-agnostic `entries_for_verses`
 │   │   │   ├── audio.rs        # `audio.db` queries (reciters, tracks, 249k verse timings)
 │   │   │   ├── user_repo.rs    # User SQLite DB (settings, 4-color bookmarks, favorites, notes, khatmah)
-│   │   │   ├── cdn.rs          # Official Ayah CDN URL builders (MP3 audio & downloadable tafsir zips)
-│   │   │   └── models.rs       # Shared serde DTOs
+│   │   │   ├── cdn.rs          # Ayah CDN URL builders (MP3 audio, Tafsir zips) + streaming GitHub `assets-v1` King Fahd 1405H pack downloader
+│   │   │   └── models.rs       # Shared serde DTOs (including `MushafLayout`, `MushafLayoutStatus`, `PageQuarterMarker`)
 │   │   └── tests/core_tests.rs # Integration tests against bundled SQLite DBs
 │   └── ayah-desktop/           # Tauri backend logic (async IPC commands, async cached `ayah://` asset protocol, loopback HTTP Range audio server, debug MCP bridge)
 │       └── src/
-│           ├── lib.rs          # `run(tauri::Context)`, async `ayah://` handler + PNG LRU cache, `127.0.0.1:0` HTTP 206 Range server, updater & debug `mcp-bridge`
-│           └── commands.rs     # All `#[tauri::command]` handlers (async cached `get_page`/`get_pages`, `get_tafsir`, `get_audio_download_status`, etc.)
+│           ├── lib.rs          # `run(tauri::Context)`, async `ayah://` handler (`quran-images/` & `king-fahd-1405/`) + PNG LRU cache, `127.0.0.1:0` HTTP 206 Range server, updater & debug `mcp-bridge`
+│           └── commands.rs     # All `#[tauri::command]` handlers (layout-aware `get_bootstrap`/`get_page`/`get_pages`/`get_tafsir`/`search_verses`, `download_mushaf_layout`, `set_mushaf_layout`, `delete_mushaf_layout`, etc.)
 ├── src-tauri/                  # Thin Tauri v2 CLI shell
 │   ├── tauri.conf.json         # App metadata, `withGlobalTauri`, devUrl, frontendDist, icons, updater config, bundled `resources`
 │   ├── capabilities/default.json # Grants `core:default`, `mcp-bridge:default`, `updater:default`, `process:allow-restart`
@@ -63,7 +66,7 @@ AyahDesktop/
 │   ├── fonts/                  # `NotoNaskhArabic-*`, `hafs_smart_08.ttf`, `quran_numbers.ttf`, `quran_titles.ttf`
 │   ├── books/books.json        # Tafsir & translation catalog
 │   └── quran-images/           # GITIGNORED: 604 folders × 15 Mushaf line PNGs (~113 MiB)
-└── scripts/                    # Asset extraction & Realm→SQLite conversion scripts
+└── scripts/                    # Asset extraction (`prepare_assets.sh`), Realm→SQLite export, quarter detection (`detect_quarter_markers.py`), and King Fahd 1405H pack builder (`build_king_fahd_assets.py`)
 ```
 
 ---
@@ -72,10 +75,11 @@ AyahDesktop/
 
 - **Commit incrementally** in logical chunks — avoid giant monolithic commits.
 - **Never commit** gitignored / generated / proprietary binaries:
-  - `./decompiled/` (decompiled `ayah-7-8-2.apk`, kept locally as reference only)
-  - `*.apk`
+  - `./decompiled/` and `./research/` reference APKs (`*.apk`, kept locally as reference only)
   - `/assets/quran-images/` (~113 MiB of extracted PNGs; bundled at build time via `tauri.conf.json`)
+  - `king-fahd-1405.zip` (~71.4 MiB; hosted on the GitHub `assets-v1` prerelease and downloaded on-demand into `<user_data_dir>/mushaf/king_fahd_1405/`)
   - `/target/`, `/dist/`, `node_modules/`
+- **On-demand King Fahd 1405H asset pack:** Generated by `scripts/build_king_fahd_assets.py` (packages `madani_1405.db` + 604 transparent `1260×2038` PNGs into `king-fahd-1405.zip`) and uploaded to `MonotoneX/AyahDesktop`'s `assets-v1` prerelease (`https://github.com/MonotoneX/AyahDesktop/releases/download/assets-v1/king-fahd-1405.zip`). At runtime, `AYAH_MUSHAF_DIR` and `AYAH_KING_FAHD_URL` env vars can override the local pack directory and download URL for testing.
 - **Bundled resources at runtime:** `src-tauri/tauri.conf.json` bundles `../assets/databases` and `../assets/quran-images` into `assets/databases` and `assets/quran-images`. `ayah_core::assets::locate_assets_dir()` checks:
   1. `AYAH_ASSETS_DIR` env var
   2. `./assets`
@@ -93,12 +97,14 @@ Keep these user-specified requirements intact when modifying the UI:
    - UI font: **`Noto Naskh Arabic`** (`NotoNaskhArabic-Regular.ttf` / `NotoNaskhArabic-Bold.ttf`).
    - Numerals: **Western Arabic numerals (`0-9`)** everywhere in UI (`toAr()` returns `String(n)`), while Mushaf verse rosettes use the authentic `QuranNumbers` glyph font (`marker_code_point`).
    - Authentic Android Ayah terminology: `تشغيل إلى…`, `إعدادات التلاوة`, `نطاق التلاوة`, `بداية النطاق`, `نهاية النطاق`, `التكرار`, `تكرار الآية`, `تكرار النطاق`, `نهاية الصفحة`, `نهاية السورة`, `تلاوة مستمرة`.
-2. **Mushaf Rendering (`MushafView.tsx`, `mushafImageCache.ts`, `pageCache.ts`):**
-   - Compact 15-line Mushaf grid (`1440 / 2400` page ratio) compositing all 15 `1440 × 232` line PNGs onto a **single `<canvas>` per page** (`MushafPageCanvas`, logical `1440 × 2472` spanning `top: -1.5%; height: 103%` so top/bottom margins overlap cleanly without clipping or stretching, mirroring Android's `QuranPageImageView`).
-   - Direct canvas tinting via `source-in` (`--ink-color` per theme), clipped `source-atop` coloring for quarter stars (`۞`), and a reusable 1-line scratch canvas for colored Surah titles — zero per-image CSS `filter`s and zero duplicate `mask-image` fetches.
-   - Ornaments: `verse_marker` rosette sized via CSS container queries (`container-type: inline-size` + `cqw`, zero `ResizeObserver`) with breathing padding (replaced by an orange star when favorited), `chapter_header` banner **only on empty lines (`lineHls.length === 0`) whose chapter has verses on that page** (filters out spurious 1405H end-of-chapter metadata like page 207 line 14), and `page_marker` footer aligned **right on odd pages, left on even pages**.
+2. **Mushaf Editions & Rendering (`MushafView.tsx`, `mushafImageCache.ts`, `pageCache.ts`, `quran_repo.rs`):**
+   - **Two Mushaf Editions (`settings.mushaf_layout`):**
+     - **`king_abdullah` (default, bundled — Ayah's New Madani 1421H–1441H):** Compact 15-line Mushaf grid (`1440 / 2400` page ratio) compositing all 15 `1440 × 232` line PNGs onto a single `<canvas>` per page (`MushafPageCanvas`, logical `1440 × 2472` spanning `top: -1.5%; height: 103%`). Separate `verse_marker` rosettes sized via CSS container queries (`cqw`), `chapter_header` banners on empty lines whose chapter has verses on that page, and `quarterMarkers.json` star tinting.
+     - **`king_fahd_1405` (on-demand download from GitHub `assets-v1` — Classic Madani 1405H):** Full-page `1260 × 2038` transparent PNGs (`1260 / 2038` ratio) served via `ayah://king-fahd-1405/{page}.png` and rendered onto a single `<canvas>` (`KingFahdPageCanvas`). Backed by `Madani1405Overlay` (`madani_1405.db`), which remaps the 25 shifted page boundaries (56 verses) and Quarter 239 (`100:9`, p. 599 vs p. 600), supplies exact per-line highlight boxes (`top_y`/`bottom_y`), baked-in Surah calligraphy title boxes (respecting the optional `coloredChapterHeaders` toggle via canvas `source-atop`), quarter star (`۞`) boxes, and verse rosette centers for paper-backed bookmark/favorite badges. All Ayah features (audio timings, auto-page-turn, layout-agnostic `entries_for_verses` page Tafsir, bookmarks, favorites, notes, search, `.ayah` backups, Uthmanic text reflow) stay 100% consistent across switches.
+   - Direct canvas tinting via `source-in` (`--ink-color` per theme) and clipped `source-atop` coloring for quarter stars (`۞`) and Surah titles — zero per-image CSS `filter`s and zero duplicate `mask-image` fetches.
+   - `page_marker` footer is aligned **right on odd pages, left on even pages**.
    - Multi-row verse hover highlights all line segments of that verse together via zero-re-render DOM class toggling (`.mushaf-hl-hover`), restricted to mouse pointers (`pointerType === "mouse"`) so touch taps don't leave sticky hover states.
-   - Sliding mounted spread window (`[prev, current, next]` with `aria-hidden` + `inert` on offscreen spreads, mirroring Android's `ViewPager2`) backed by a shared JS page cache (`pageCache.ts` + batch `get_pages`) and a bounded 16-page `ImageBitmap` LRU cache (`mushafImageCache.ts`, quantized to Retina-aware 160px width buckets). Show `MushafPageSkeleton` only if a page isn't cached yet.
+   - Sliding mounted spread window (`[prev, current, next]` with `aria-hidden` + `inert` on offscreen spreads, mirroring Android's `ViewPager2`) backed by a layout-keyed JS page cache (`pageCache.ts` + batch `get_pages`) and quantized Retina-aware `ImageBitmap` decoding (`mushafImageCache.ts`). Show `MushafPageSkeleton` only if a page isn't cached yet.
 3. **Playback Rules (`AudioPlayerBar.tsx`, `TafsirPanel.tsx`, `PlaybackConfigDialog.tsx`):**
    - **Playback controls (Play/Pause, Stop, Prev/Next verse, Seek bar, Status) are ONLY visible and clickable when a track is active (`playingChapter != null`).**
    - **The ONLY way to start a track is via `استماع` (Play) or `تشغيل إلى…` (Play Until) after selecting a verse.** Neither `Space` nor `PlaybackConfigDialog` may start a track when idle.
@@ -222,5 +228,5 @@ pnpm build:windows
 
 ### Automated Signed Releases & In-App Updates
 
-- Publishing a GitHub Release triggers `.github/workflows/release.yml`, which downloads the coupled Quran assets from the `assets-v1` prerelease, builds signed artifacts for Linux (`x86_64`), Windows (`x86_64` NSIS), and macOS (`aarch64` & `x86_64`), and uploads them alongside `latest.json`.
+- Publishing a GitHub Release triggers `.github/workflows/release.yml`, which downloads the coupled Quran assets (`ayah-assets.tar.gz`) from the `assets-v1` prerelease, builds signed artifacts for Linux (`x86_64`, `aarch64`), Windows (`x86_64`, `aarch64` NSIS), and macOS (`universal`), and uploads them alongside `latest.json`. The `assets-v1` prerelease also hosts `king-fahd-1405.zip` for on-demand in-app download.
 - Signing uses minisign (`pnpm tauri signer generate`) with `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` stored as GitHub Actions secrets, and the matching public key embedded in `src-tauri/tauri.conf.json`. Never commit `*.key` files.

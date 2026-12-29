@@ -36,7 +36,7 @@ import { type Verse } from "@/lib/tauri";
 import { useResolvedTheme } from "@/lib/theme";
 import { useUpdaterStore } from "@/lib/updater";
 import { cn, toAr } from "@/lib/utils";
-import { bootstrapAtom, pageAtomFamily } from "@/state/atoms";
+import { bootstrapAtom, pageAtomFamily, pageAtomKey } from "@/state/atoms";
 import { useAyahStore } from "@/store/useAyahStore";
 
 function RootShell() {
@@ -350,10 +350,15 @@ function ReaderPage() {
   const pageNumber = Math.max(1, Math.min(604, parseInt(rawPage, 10) || 1));
   const navigate = useNavigate();
 
-  const pageResult = useAtomValue(pageAtomFamily(pageNumber));
+  const mushafLayout = useAyahStore(
+    (s) => s.settings.mushaf_layout || "king_abdullah"
+  );
+  const pageResult = useAtomValue(
+    pageAtomFamily(pageAtomKey(mushafLayout, pageNumber))
+  );
   const pageData = AsyncResult.isSuccess(pageResult)
     ? pageResult.value
-    : getCachedPageSync(pageNumber) ?? null;
+    : getCachedPageSync(pageNumber, mushafLayout) ?? null;
 
   const sidebarOpen = useAyahStore((s) => s.sidebarOpen);
   const tafsirOpen = useAyahStore((s) => s.tafsirOpen);

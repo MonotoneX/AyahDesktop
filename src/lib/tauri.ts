@@ -46,6 +46,10 @@ export interface ChapterHeader {
   line: number;
   center_x: number;
   center_y: number;
+  left_x?: number;
+  top_y?: number;
+  right_x?: number;
+  bottom_y?: number;
 }
 
 export interface Verse {
@@ -74,6 +78,19 @@ export interface VerseHighlight {
   line: number;
   left_x: number;
   right_x: number;
+  top_y?: number;
+  bottom_y?: number;
+}
+
+export interface PageQuarterMarker {
+  quarter_id: number;
+  hizb_number: number;
+  hizb_fraction: number;
+  line: number;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 export interface MushafPageData {
@@ -82,6 +99,7 @@ export interface MushafPageData {
   chapter_headers: ChapterHeader[];
   verses: Verse[];
   highlights: VerseHighlight[];
+  quarter_marker?: PageQuarterMarker | null;
 }
 
 export interface BookStatus {
@@ -189,11 +207,35 @@ export interface KhatmahPlan {
 
 export type ThemeMode = "system" | "light" | "dark" | "darker_night";
 export type MushafRenderMode = "mushaf_images" | "uthmanic_text";
+export type MushafLayout = "king_abdullah" | "king_fahd_1405";
+
+export interface MushafLayoutStatus {
+  layout: MushafLayout;
+  downloaded: boolean;
+  size_bytes: number | null;
+}
+
+export interface MushafDownloadProgress {
+  phase: "downloading" | "extracting" | "ready";
+  downloaded_bytes: number;
+  total_bytes: number | null;
+  percent: number;
+}
+
+export interface SetLayoutPayload {
+  layout: MushafLayout;
+  mushaf_1405_status: MushafLayoutStatus;
+  quarters: Quarter[];
+  bookmarks: Bookmark[];
+  favorites: FavoriteWithVerse[];
+  notes: NoteWithVerse[];
+}
 
 export interface AppSettings {
   last_page: number;
   theme: ThemeMode;
   render_mode: MushafRenderMode;
+  mushaf_layout: MushafLayout;
   dual_page: boolean;
   selected_book_id: string;
   selected_book_ids: string[];
@@ -220,6 +262,7 @@ export interface BootstrapPayload {
   quarters: Quarter[];
   reciters: Reciter[];
   books: BookStatus[];
+  mushaf_1405_status: MushafLayoutStatus;
   settings: AppSettings;
   bookmarks: Bookmark[];
   favorites: FavoriteWithVerse[];

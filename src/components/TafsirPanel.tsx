@@ -125,6 +125,9 @@ export function TafsirPanel({
   const books = useAyahStore((s) => s.books);
   const chapters = useAyahStore((s) => s.chapters);
   const selectedBookIds = useAyahStore((s) => s.settings.selected_book_ids);
+  const mushafLayout = useAyahStore(
+    (s) => s.settings.mushaf_layout || "king_abdullah"
+  );
   const selectedVerse = useAyahStore((s) => s.selectedVerse);
 
   const updateSettings = useAyahStore((s) => s.updateSettings);
@@ -150,9 +153,10 @@ export function TafsirPanel({
       bookIds: activeBookIds,
       verseId: selectedVerse?.verse_id ?? null,
       pageNumber: currentPage,
+      layout: mushafLayout,
       version: reloadVersion,
     });
-  }, [open, activeBookIds.join(","), selectedVerse?.verse_id, currentPage, reloadVersion, setTafsirQuery]);
+  }, [open, activeBookIds.join(","), selectedVerse?.verse_id, currentPage, mushafLayout, reloadVersion, setTafsirQuery]);
 
   const sections = open && AsyncResult.isSuccess(tafsirResult) ? tafsirResult.value : [];
 

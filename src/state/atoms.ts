@@ -3,10 +3,11 @@ import * as Atom from "effect/reactivity/Atom";
 import {
   type BookEntry,
   type BootstrapPayload,
+  type MushafLayout,
   type SearchResult,
   tauriInvoke,
 } from "@/lib/tauri";
-import { getPageData } from "@/lib/pageCache";
+import { getPageData, pageCacheKey } from "@/lib/pageCache";
 
 /** Effect atom that loads initial app bootstrap payload from Rust/Tauri. */
 export const bootstrapAtom = Atom.make(
@@ -16,15 +17,23 @@ export const bootstrapAtom = Atom.make(
   })
 );
 
-/** Memoized Effect atom family for Mushaf pages (1..=604), backed by shared LRU pageCache. */
-export const pageAtomFamily = Atom.family((pageNumber: number) =>
-  Atom.make(
+export function pageAtomKey(layout: MushafLayout, pageNumber: number): string {
+  return pageCacheKey(layout, pageNumber);
+}
+
+/** Memoized Effect atom family for Mushaf pages keyed by `"${layout}:${page}"`. */
+export const pageAtomFamily = Atom.family((key: string) => {
+  const [rawLayout, rawPage] = key.split(":");
+  const layout: MushafLayout =
+    rawLayout === "king_fahd_1405" ? "king_fahd_1405" : "king_abdullah";
+  const pageNumber = Math.max(1, Math.min(604, parseInt(rawPage, 10) || 1));
+  return Atom.make(
     Effect.tryPromise({
-      try: () => getPageData(pageNumber),
+      try: () => getPageData(pageNumber, layout),
       catch: (err) => new Error(String(err)),
     })
-  )
-);
+  );
+});
 
 /** Writable Effect atom for universal Quran search input. */
 export const searchQueryAtom = Atom.make<string>("");
@@ -45,6 +54,7 @@ export interface TafsirQuery {
   bookIds: string[];
   verseId: number | null;
   pageNumber: number;
+  layout: MushafLayout;
   version: number;
 }
 
@@ -58,6 +68,7 @@ export const tafsirQueryAtom = Atom.make<TafsirQuery>({
   bookIds: ["ar-mokhtasar"],
   verseId: null,
   pageNumber: 1,
+  layout: "king_abdullah",
   version: 0,
 });
 

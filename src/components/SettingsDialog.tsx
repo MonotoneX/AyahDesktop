@@ -1,7 +1,13 @@
 import * as React from "react";
+import { listen } from "@tauri-apps/api/event";
+import { Download, Trash2 } from "lucide-react";
 import {
   type ImportBackupResult,
+  type MushafDownloadProgress,
+  type MushafLayout,
+  type MushafLayoutStatus,
   type MushafRenderMode,
+  type SetLayoutPayload,
   type ThemeMode,
   tauriInvoke,
 } from "@/lib/tauri";
@@ -21,15 +27,25 @@ import { Switch } from "./ui/switch";
 export function SettingsDialog() {
   const open = useAyahStore((s) => s.settingsOpen);
   const settings = useAyahStore((s) => s.settings);
+  const mushaf1405Status = useAyahStore((s) => s.mushaf1405Status);
+  const isDownloadingMushaf = useAyahStore((s) => s.isDownloadingMushaf);
+  const mushafDownloadProgress = useAyahStore((s) => s.mushafDownloadProgress);
   const autoHideFloatingControls = useAyahStore((s) => s.autoHideFloatingControls);
   const coloredChapterHeaders = useAyahStore((s) => s.coloredChapterHeaders);
   const setSettingsOpen = useAyahStore((s) => s.setSettingsOpen);
   const setAutoHideFloatingControls = useAyahStore((s) => s.setAutoHideFloatingControls);
   const setColoredChapterHeaders = useAyahStore((s) => s.setColoredChapterHeaders);
+  const setMushaf1405Status = useAyahStore((s) => s.setMushaf1405Status);
+  const setIsDownloadingMushaf = useAyahStore((s) => s.setIsDownloadingMushaf);
+  const setMushafDownloadProgress = useAyahStore((s) => s.setMushafDownloadProgress);
+  const applyLayoutSwitch = useAyahStore((s) => s.applyLayoutSwitch);
   const updateSettings = useAyahStore((s) => s.updateSettings);
   const setFavorites = useAyahStore((s) => s.setFavorites);
   const setNotes = useAyahStore((s) => s.setNotes);
   const showToast = useAyahStore((s) => s.showToast);
+
+  const [switchingLayout, setSwitchingLayout] = React.useState(false);
+  const [mushafError, setMushafError] = React.useState<string | null>(null);
 
   const updateStatus = useUpdaterStore((s) => s.status);
   const currentVersion = useUpdaterStore((s) => s.currentVersion);
@@ -48,8 +64,107 @@ export function SettingsDialog() {
   React.useEffect(() => {
     if (open) {
       void loadCurrentVersion();
+      void tauriInvoke<MushafLayoutStatus>("get_mushaf_layout_status")
+        .then((status) => setMushaf1405Status(status))
+        .catch(() => {});
     }
-  }, [open, loadCurrentVersion]);
+  }, [open, loadCurrentVersion, setMushaf1405Status]);
+
+  React.useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    void listen<MushafDownloadProgress>("mushaf-download-progress", (event) => {
+      setMushafDownloadProgress(event.payload);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, [setMushafDownloadProgress]);
+
+  const handleSelectLayout = async (target: MushafLayout) => {
+    const current = settings.mushaf_layout || "king_abdullah";
+    if (target === current || switchingLayout || isDownloadingMushaf) return;
+    setMushafError(null);
+
+    if (target === "king_fahd_1405" && !mushaf1405Status.downloaded) {
+      await handleDownloadKingFahd(true);
+      return;
+    }
+
+    setSwitchingLayout(true);
+    try {
+      const payload = await tauriInvoke<SetLayoutPayload>("set_mushaf_layout", {
+        layout: target,
+      });
+      applyLayoutSwitch(payload);
+      showToast(
+        target === "king_fahd_1405"
+          ? "تم التبديل إلى مصحف المدينة (طبعة الملك فهد ١٤٠٥هـ)"
+          : "تم التبديل إلى مصحف المدينة (طبعة الملك عبدالله)"
+      );
+    } catch (err) {
+      const msg = String(err);
+      setMushafError(msg);
+      showToast(msg);
+    } finally {
+      setSwitchingLayout(false);
+    }
+  };
+
+  const handleDownloadKingFahd = async (activateAfter: boolean) => {
+    if (isDownloadingMushaf) return;
+    setMushafError(null);
+    setIsDownloadingMushaf(true);
+    setMushafDownloadProgress({
+      phase: "downloading",
+      downloaded_bytes: 0,
+      total_bytes: null,
+      percent: 0,
+    });
+    try {
+      const status = await tauriInvoke<MushafLayoutStatus>(
+        "download_mushaf_layout"
+      );
+      setMushaf1405Status(status);
+      if (activateAfter) {
+        const payload = await tauriInvoke<SetLayoutPayload>(
+          "set_mushaf_layout",
+          { layout: "king_fahd_1405" }
+        );
+        applyLayoutSwitch(payload);
+        showToast("تم تحميل وتفعيل طبعة الملك فهد (١٤٠٥هـ) بنجاح");
+      } else {
+        showToast("تم تحميل ملفات طبعة الملك فهد (١٤٠٥هـ) بنجاح");
+      }
+    } catch (err) {
+      const msg = String(err);
+      setMushafError(msg);
+      showToast(msg);
+    } finally {
+      setIsDownloadingMushaf(false);
+      setMushafDownloadProgress(null);
+    }
+  };
+
+  const handleDeleteKingFahd = async () => {
+    if (isDownloadingMushaf || switchingLayout) return;
+    setMushafError(null);
+    setSwitchingLayout(true);
+    try {
+      const payload = await tauriInvoke<SetLayoutPayload>(
+        "delete_mushaf_layout"
+      );
+      applyLayoutSwitch(payload);
+      showToast("تم حذف ملفات طبعة الملك فهد (١٤٠٥هـ)");
+    } catch (err) {
+      const msg = String(err);
+      setMushafError(msg);
+      showToast(msg);
+    } finally {
+      setSwitchingLayout(false);
+    }
+  };
 
   const setFontScale = (val: number) => {
     const clamped = Math.max(0.85, Math.min(1.6, Math.round(val * 20) / 20));
@@ -72,6 +187,13 @@ export function SettingsDialog() {
     { id: "mushaf_images", label: "صفحات المصحف" },
     { id: "uthmanic_text", label: "النص العثماني" },
   ];
+
+  const mushafLayouts: { id: MushafLayout; label: string }[] = [
+    { id: "king_abdullah", label: "طبعة الملك عبدالله" },
+    { id: "king_fahd_1405", label: "طبعة الملك فهد (1405هـ)" },
+  ];
+
+  const activeLayout: MushafLayout = settings.mushaf_layout || "king_abdullah";
 
   return (
     <Dialog
@@ -163,6 +285,110 @@ export function SettingsDialog() {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Mushaf Edition / Layout */}
+        <div className="flex flex-col gap-2.5 border-b border-line pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[0.94rem] font-bold">طبعة المصحف</div>
+              <div className="text-[0.8rem] text-muted-foreground">
+                التبديل بين طبعة الملك عبدالله المدمجة وطبعة الملك فهد (1405هـ) الكلاسيكية
+              </div>
+            </div>
+            <div className="inline-flex rounded-xl border border-line bg-surface-muted p-1">
+              {mushafLayouts.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`mushaf-layout-${item.id}`}
+                  disabled={switchingLayout || isDownloadingMushaf}
+                  onClick={() => void handleSelectLayout(item.id)}
+                  className={cn(
+                    "cursor-pointer rounded-lg px-3 py-1.5 text-[0.82rem] font-semibold transition-colors disabled:opacity-50",
+                    activeLayout === item.id
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground hover:bg-surface"
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {isDownloadingMushaf && mushafDownloadProgress && (
+            <div
+              data-testid="mushaf-download-progress"
+              className="rounded-xl border border-line bg-surface-muted p-3"
+            >
+              <div className="mb-1.5 flex items-center justify-between text-[0.78rem] text-muted-foreground">
+                <span>
+                  {mushafDownloadProgress.phase === "extracting"
+                    ? "جاري فك ضغط وتجهيز صفحات طبعة الملك فهد…"
+                    : "جاري تحميل طبعة الملك فهد (1405هـ)…"}
+                </span>
+                <span dir="ltr">
+                  {formatMegabytes(mushafDownloadProgress.downloaded_bytes)} MB
+                  {mushafDownloadProgress.total_bytes
+                    ? ` / ${formatMegabytes(mushafDownloadProgress.total_bytes)} MB (${toAr(mushafDownloadProgress.percent)}%)`
+                    : ""}
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-line">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-150"
+                  style={{
+                    width: `${Math.min(100, mushafDownloadProgress.percent)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {!isDownloadingMushaf && !mushaf1405Status.downloaded && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-muted/70 px-3 py-2 text-[0.78rem]">
+              <span className="text-muted-foreground">
+                طبعة الملك فهد (1405هـ) تُحمّل عند الطلب مرة واحدة (~71 MB) وتعمل بعدها بدون إنترنت
+              </span>
+              <Button
+                size="sm"
+                variant="accent"
+                disabled={switchingLayout}
+                onClick={() => void handleDownloadKingFahd(true)}
+              >
+                <Download className="h-3.5 w-3.5" />
+                تحميل وتفعيل
+              </Button>
+            </div>
+          )}
+
+          {!isDownloadingMushaf && mushaf1405Status.downloaded && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-muted/60 px-3 py-2 text-[0.78rem]">
+              <span className="text-muted-foreground">
+                ملفات طبعة الملك فهد (1405هـ) محمّلة محليًا
+                {mushaf1405Status.size_bytes
+                  ? ` (${formatMegabytes(mushaf1405Status.size_bytes)} MB)`
+                  : ""}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={switchingLayout}
+                onClick={() => void handleDeleteKingFahd()}
+                className="h-7 px-2 text-[0.76rem] text-muted-foreground hover:text-[#d64545]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                حذف الملفات
+              </Button>
+            </div>
+          )}
+
+          {mushafError && (
+            <div className="rounded-xl border border-[#d64545]/30 bg-[#d64545]/10 px-3 py-2 text-[0.8rem] text-[#d64545]">
+              {mushafError}
+            </div>
+          )}
         </div>
 
         {/* Render Mode */}

@@ -10,6 +10,10 @@ export const MUSHAF_LINE_HEIGHT = 232;
 /** 14 * 160 + 232 = 2472 logical px (36px above row 0 and 36px below row 14). */
 export const MUSHAF_CANVAS_HEIGHT = 2472;
 
+/** Native King Fahd 1405H full-page PNG dimensions (1260x2038 transparent PNGs). */
+export const KING_FAHD_NATIVE_WIDTH = 1260;
+export const KING_FAHD_NATIVE_HEIGHT = 2038;
+
 /** Empty transparent 1440x232 Mushaf line PNGs are ~148 bytes. */
 const EMPTY_PNG_BYTE_THRESHOLD = 200;
 
@@ -291,6 +295,116 @@ export function paintMushafPageCanvas(
         sctx.fillRect(0, 0, canvasW, scratchH);
         ctx.drawImage(headerScratchCanvas, 0, lineIdx * rowStep);
       }
+    }
+  }
+
+  ctx.globalCompositeOperation = "source-over";
+}
+
+export interface CanvasNormalizedBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  color: string;
+}
+
+export interface PaintKingFahdCanvasOptions {
+  bucketWidth: number;
+  inkColor: string;
+  coloredHeaderBoxes: CanvasNormalizedBox[];
+  quarterStar: CanvasNormalizedBox | null;
+}
+
+/**
+ * Loads and progressively downscales a single full-page King Fahd 1405H PNG (`1260x2038`).
+ */
+export function loadKingFahdPageImage(
+  pageNumber: number,
+  bucketWidth: number
+): Promise<DecodedLineImage | null> {
+  const clamped = Math.max(1, Math.min(604, pageNumber));
+  const baseUrl = assetBaseUrl();
+  const cappedBucket = Math.min(KING_FAHD_NATIVE_WIDTH, bucketWidth);
+  return loadSingleLine(
+    `${baseUrl}/king-fahd-1405/${clamped}.png`,
+    cappedBucket
+  );
+}
+
+/**
+ * Composites a full-page King Fahd 1405H transparent PNG onto a single `<canvas>`:
+ * - Single `source-in` pass tints all page ink to `inkColor` (light/dark/darker_night)
+ * - Clipped `source-atop` passes color the quarter star (`۞`) and optional Meccan/Medinan
+ *   Surah title calligraphy inside each baked-in Surah banner without touching the banner frame
+ */
+export function paintKingFahdPageCanvas(
+  canvas: HTMLCanvasElement,
+  pageImage: DecodedLineImage | null,
+  options: PaintKingFahdCanvasOptions
+): void {
+  const { bucketWidth, inkColor, coloredHeaderBoxes, quarterStar } = options;
+  const canvasW = Math.min(KING_FAHD_NATIVE_WIDTH, bucketWidth);
+  const canvasH = Math.round(
+    (KING_FAHD_NATIVE_HEIGHT * canvasW) / KING_FAHD_NATIVE_WIDTH
+  );
+
+  if (canvas.width !== canvasW || canvas.height !== canvasH) {
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+  }
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  ctx.clearRect(0, 0, canvasW, canvasH);
+  if (!isLineUsable(pageImage)) return;
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  // 1. Draw full page bitmap
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(pageImage, 0, 0, canvasW, canvasH);
+
+  // 2. Single hardware-accelerated ink tint pass
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = inkColor;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  // 3. Optional quarter star (`۞`) color tint via clipped destination-alpha mask
+  if (quarterStar) {
+    const sx = quarterStar.left * canvasW;
+    const sy = quarterStar.top * canvasH;
+    const sw = (quarterStar.right - quarterStar.left) * canvasW;
+    const sh = (quarterStar.bottom - quarterStar.top) * canvasH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx, sy, sw, sh);
+    ctx.clip();
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.fillStyle = quarterStar.color;
+    ctx.fillRect(sx, sy, sw, sh);
+    ctx.restore();
+  }
+
+  // 4. Optional Meccan/Medinan Surah title calligraphy tint inside each baked-in banner
+  if (coloredHeaderBoxes.length > 0) {
+    for (const box of coloredHeaderBoxes) {
+      const bx = box.left * canvasW;
+      const by = box.top * canvasH;
+      const bw = (box.right - box.left) * canvasW;
+      const bh = (box.bottom - box.top) * canvasH;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(bx, by, bw, bh);
+      ctx.clip();
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.fillStyle = box.color;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.restore();
     }
   }
 

@@ -9,8 +9,11 @@ import chapterHeaderLight from "@/assets/ornaments/chapter_header_light.png";
 import chapterHeaderDark from "@/assets/ornaments/chapter_header_dark.png";
 import quarterMarkersData from "@/data/quarterMarkers.json";
 import {
+  type CanvasNormalizedBox,
   type CanvasQuarterStar,
+  loadKingFahdPageImage,
   loadPageLines,
+  paintKingFahdPageCanvas,
   paintMushafPageCanvas,
   quantizeMushafWidth,
   releaseDecodedLines,
@@ -18,6 +21,7 @@ import {
 import { getCachedPageSync, preloadPagesData } from "@/lib/pageCache";
 import {
   type ChapterHeader,
+  type MushafLayout,
   type MushafPageData,
   type Verse,
   type VerseHighlight,
@@ -30,7 +34,7 @@ import {
   QUARTER_FRACTION_COLORS,
   toAr,
 } from "@/lib/utils";
-import { pageAtomFamily } from "@/state/atoms";
+import { pageAtomFamily, pageAtomKey } from "@/state/atoms";
 import { useAyahStore } from "@/store/useAyahStore";
 
 interface QuarterStarBox {
@@ -60,7 +64,13 @@ interface IndexedLineData {
   markers: Verse[];
 }
 
-function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
+function MushafPageSkeleton({
+  widthPx,
+  mushafLayout,
+}: {
+  widthPx: number;
+  mushafLayout: MushafLayout;
+}) {
   return (
     <article
       style={{ width: `min(${widthPx}px, 100%)` }}
@@ -72,10 +82,13 @@ function MushafPageSkeleton({ widthPx }: { widthPx: number }) {
         <div className="h-4 w-28 animate-pulse rounded bg-line/60" />
       </div>
 
-      {/* 15-line Mushaf skeleton matching compact 1440 / 2400 page ratio */}
+      {/* 15-line Mushaf skeleton matching compact page aspect ratio */}
       <div
         className="grid w-full grid-rows-15 gap-0.5 py-1"
-        style={{ aspectRatio: "1440 / 2400" }}
+        style={{
+          aspectRatio:
+            mushafLayout === "king_fahd_1405" ? "1260 / 2038" : "1440 / 2400",
+        }}
       >
         {Array.from({ length: 15 }, (_, idx) => (
           <div key={idx} className="flex items-center justify-center px-2">
@@ -162,9 +175,76 @@ const MushafPageCanvas = React.memo(function MushafPageCanvas({
       aria-hidden="true"
       data-testid={isActive ? "mushaf-page-canvas" : undefined}
       data-page={pageNumber}
+      data-layout="king_abdullah"
       data-has-colored-header={coloredHeaderLines.size > 0 ? "true" : undefined}
       data-quarter-fraction={quarterStar ? String(quarterStar.hizbFraction) : undefined}
       className="pointer-events-none absolute top-[-1.5%] left-0 z-20 h-[103%] w-full"
+    />
+  );
+});
+
+interface KingFahdPageCanvasProps {
+  pageNumber: number;
+  bucketWidth: number;
+  inkColor: string;
+  coloredHeaderBoxes: CanvasNormalizedBox[];
+  quarterStar: (CanvasNormalizedBox & { hizbFraction: number }) | null;
+  isActive: boolean;
+}
+
+/**
+ * Single `<canvas>` renderer for full-page King Fahd 1405H transparent PNGs (`1260x2038`),
+ * applying hardware-accelerated `source-in` ink tinting + clipped `source-atop` tints
+ * for optional Meccan/Medinan Surah calligraphy titles and quarter stars (`۞`).
+ */
+const KingFahdPageCanvas = React.memo(function KingFahdPageCanvas({
+  pageNumber,
+  bucketWidth,
+  inkColor,
+  coloredHeaderBoxes,
+  quarterStar,
+  isActive,
+}: KingFahdPageCanvasProps) {
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
+
+  React.useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let cancelled = false;
+    const paintOptions = {
+      bucketWidth,
+      inkColor,
+      coloredHeaderBoxes,
+      quarterStar,
+    };
+
+    void loadKingFahdPageImage(pageNumber, bucketWidth).then((img) => {
+      try {
+        if (cancelled) return;
+        const el = canvasRef.current;
+        if (!el) return;
+        paintKingFahdPageCanvas(el, img, paintOptions);
+      } finally {
+        releaseDecodedLines([img]);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pageNumber, bucketWidth, inkColor, coloredHeaderBoxes, quarterStar]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      data-testid={isActive ? "mushaf-page-canvas" : undefined}
+      data-page={pageNumber}
+      data-layout="king_fahd_1405"
+      data-has-colored-header={coloredHeaderBoxes.length > 0 ? "true" : undefined}
+      data-quarter-fraction={quarterStar ? String(quarterStar.hizbFraction) : undefined}
+      className="pointer-events-none absolute inset-0 z-20 h-full w-full"
     />
   );
 });
@@ -180,7 +260,12 @@ const MushafPageCard = React.memo(function MushafPageCard({
   dualPage,
   isActive,
 }: MushafPageCardProps) {
-  const pageResult = useAtomValue(pageAtomFamily(pageNumber));
+  const mushafLayout = useAyahStore(
+    (s) => s.settings.mushaf_layout || "king_abdullah"
+  );
+  const pageResult = useAtomValue(
+    pageAtomFamily(pageAtomKey(mushafLayout, pageNumber))
+  );
   const chapters = useAyahStore((s) => s.chapters);
   const parts = useAyahStore((s) => s.parts);
   const quarters = useAyahStore((s) => s.quarters);
@@ -287,7 +372,7 @@ const MushafPageCard = React.memo(function MushafPageCard({
   // Check shared synchronous page cache first so preloaded pages render on frame 0 without skeleton flash
   const pageData: MushafPageData | null = AsyncResult.isSuccess(pageResult)
     ? pageResult.value
-    : getCachedPageSync(pageNumber) ?? null;
+    : getCachedPageSync(pageNumber, mushafLayout) ?? null;
 
   const chapterByNumMap = React.useMemo(() => {
     const m = new Map<number, (typeof chapters)[number]>();
@@ -384,9 +469,39 @@ const MushafPageCard = React.memo(function MushafPageCard({
       };
     });
 
+    const isKingFahd = mushafLayout === "king_fahd_1405";
+
+    const coloredHeaderBoxes: CanvasNormalizedBox[] = [];
+    if (isKingFahd && coloredChapterHeaders) {
+      for (const ch of pageData.chapter_headers) {
+        if (
+          ch.left_x != null &&
+          ch.top_y != null &&
+          ch.right_x != null &&
+          ch.bottom_y != null
+        ) {
+          const headerChapter =
+            chapterByNumMap.get(ch.chapter_number) ??
+            pageChaptersByNum.get(ch.chapter_number) ??
+            null;
+          if (headerChapter) {
+            coloredHeaderBoxes.push({
+              left: ch.left_x,
+              top: ch.top_y,
+              right: ch.right_x,
+              bottom: ch.bottom_y,
+              color: headerChapter.is_meccan
+                ? CHAPTER_REVELATION_COLORS.meccan
+                : CHAPTER_REVELATION_COLORS.medinan,
+            });
+          }
+        }
+      }
+    }
+
     const rawStar = QUARTER_STAR_BY_PAGE[String(pageData.info.number)] ?? null;
     const quarterStar =
-      rawStar && !coloredHeaderLines.has(rawStar.line)
+      !isKingFahd && rawStar && !coloredHeaderLines.has(rawStar.line)
         ? {
             line: rawStar.line,
             left: rawStar.left,
@@ -398,17 +513,37 @@ const MushafPageCard = React.memo(function MushafPageCard({
           }
         : null;
 
+    const kingFahdQuarterStar =
+      isKingFahd && pageData.quarter_marker
+        ? {
+            left: pageData.quarter_marker.left,
+            top: pageData.quarter_marker.top,
+            right: pageData.quarter_marker.right,
+            bottom: pageData.quarter_marker.bottom,
+            hizbFraction: pageData.quarter_marker.hizb_fraction,
+            color:
+              QUARTER_FRACTION_COLORS[pageData.quarter_marker.hizb_fraction] ??
+              "#2e9e62",
+          }
+        : null;
+
     return {
       versesById,
       lines,
       coloredHeaderLines,
+      coloredHeaderBoxes,
       quarterStar,
+      kingFahdQuarterStar,
     };
-  }, [pageData, chapterByNumMap, coloredChapterHeaders]);
+  }, [pageData, chapterByNumMap, coloredChapterHeaders, mushafLayout]);
 
   if (!pageData || !indexed) {
-    return <MushafPageSkeleton widthPx={targetWidthPx} />;
+    return (
+      <MushafPageSkeleton widthPx={targetWidthPx} mushafLayout={mushafLayout} />
+    );
   }
+
+  const isKingFahd = mushafLayout === "king_fahd_1405";
 
   const isDark = resolvedTheme === "dark" || resolvedTheme === "darker_night";
   const inkColor = THEME_INK_COLORS[resolvedTheme];
@@ -463,7 +598,10 @@ const MushafPageCard = React.memo(function MushafPageCard({
         <div
           ref={gridRef}
           className="relative my-1 w-full select-none overflow-visible"
-          style={{ aspectRatio: "1440 / 2400", containerType: "inline-size" }}
+          style={{
+            aspectRatio: isKingFahd ? "1260 / 2038" : "1440 / 2400",
+            containerType: "inline-size",
+          }}
           onMouseLeave={clearDomHover}
         >
           {/* Layer 1: Flattened clickable verse highlight bands (zero per-line wrappers, zero-re-render hover) */}
@@ -480,6 +618,14 @@ const MushafPageCard = React.memo(function MushafPageCard({
                     : bmColor
                       ? "bookmark"
                       : "idle";
+                const topPct =
+                  hl.top_y != null
+                    ? hl.top_y * 100
+                    : ((lineIdx + 0.04) / 15) * 100;
+                const heightPct =
+                  hl.top_y != null && hl.bottom_y != null
+                    ? Math.max(1.2, (hl.bottom_y - hl.top_y) * 100)
+                    : (0.92 / 15) * 100;
 
                 return (
                   <div
@@ -489,8 +635,8 @@ const MushafPageCard = React.memo(function MushafPageCard({
                     style={{
                       left: `${hl.left_x * 100}%`,
                       width: `${Math.max(0.5, (hl.right_x - hl.left_x) * 100)}%`,
-                      top: `${((lineIdx + 0.04) / 15) * 100}%`,
-                      height: `${(0.92 / 15) * 100}%`,
+                      top: `${topPct}%`,
+                      height: `${heightPct}%`,
                     }}
                     onPointerEnter={(e) => {
                       if (e.pointerType === "mouse") {
@@ -548,8 +694,8 @@ const MushafPageCard = React.memo(function MushafPageCard({
                 );
               })}
 
-              {/* Authentic Surah Header Ornate Banner Frame (empty header lines only) */}
-              {activeHeader && (
+              {/* Authentic Surah Header Ornate Banner Frame (King Abdullah 15-line mode only; 1405H bakes banners into page PNG) */}
+              {!isKingFahd && activeHeader && (
                 <img
                   src={chapterHeaderImg}
                   alt=""
@@ -565,65 +711,59 @@ const MushafPageCard = React.memo(function MushafPageCard({
             </React.Fragment>
           ))}
 
-          {/* Layer 2: Single hardware-composited Mushaf `<canvas>` (all 15 lines + ink tint + quarter star + colored headers) */}
-          <MushafPageCanvas
-            pageNumber={pageData.info.number}
-            bucketWidth={bucketWidth}
-            inkColor={inkColor}
-            coloredHeaderLines={indexed.coloredHeaderLines}
-            quarterStar={indexed.quarterStar}
-            isActive={isActive}
-          />
+          {/* Layer 2: Single hardware-composited Mushaf `<canvas>` */}
+          {isKingFahd ? (
+            <KingFahdPageCanvas
+              pageNumber={pageData.info.number}
+              bucketWidth={bucketWidth}
+              inkColor={inkColor}
+              coloredHeaderBoxes={indexed.coloredHeaderBoxes}
+              quarterStar={indexed.kingFahdQuarterStar}
+              isActive={isActive}
+            />
+          ) : (
+            <MushafPageCanvas
+              pageNumber={pageData.info.number}
+              bucketWidth={bucketWidth}
+              inkColor={inkColor}
+              coloredHeaderLines={indexed.coloredHeaderLines}
+              quarterStar={indexed.quarterStar}
+              isActive={isActive}
+            />
+          )}
 
-          {/* Layer 3: Verse Number Rosette Ornaments sized purely with CSS container query units (zero ResizeObserver) */}
-          {indexed.lines.map(({ lineIdx, markers }) =>
-            markers.map((v) => {
-              const isFav = favoriteIds.has(v.verse_id);
-              const bmColor = bmByVerse.get(v.verse_id);
-              const topPct =
-                ((lineIdx * 160 - 36 + (v.marker_y ?? 0.5) * 232) / 2400) * 100;
-              return (
-                <span
-                  key={`mk-${v.verse_id}`}
-                  className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center"
-                  style={{
-                    left: `${(v.marker_x ?? 0.5) * 100}%`,
-                    top: `${topPct}%`,
-                    width: "5.7cqw",
-                    height: "5.7cqw",
-                  }}
-                >
+          {/* Layer 3: Verse Number Rosettes (King Abdullah) or Bookmark/Favorite badges over baked-in rosettes (King Fahd 1405H) */}
+          {isKingFahd
+            ? pageData.verses.map((v) => {
+                const isFav = favoriteIds.has(v.verse_id);
+                const bmColor = bmByVerse.get(v.verse_id);
+                if (!isFav && !bmColor) return null;
+                if (v.marker_x == null || v.marker_y == null) return null;
+                return (
                   <span
-                    className="relative inline-flex h-full w-full items-center justify-center"
+                    key={`kf-mk-${v.verse_id}`}
+                    className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-mushaf-paper/95 shadow-sm ring-1 ring-line/70"
+                    style={{
+                      left: `${v.marker_x * 100}%`,
+                      top: `${v.marker_y * 100}%`,
+                      width: "4.8cqw",
+                      height: "4.8cqw",
+                    }}
                   >
-                    <img
-                      src={verseMarkerImg}
-                      alt=""
-                      draggable={false}
-                      className="absolute inset-0 h-full w-full object-contain opacity-90"
-                    />
                     {bmColor ? (
                       <svg
                         viewBox="0 0 24 24"
-                        className="relative z-10"
-                        style={{
-                          width: "2.5cqw",
-                          height: "2.5cqw",
-                        }}
+                        style={{ width: "2.8cqw", height: "2.8cqw" }}
                       >
                         <path
                           d="M6 3h12a1.5 1.5 0 0 1 1.5 1.5v16.8a.6.6 0 0 1-.95.48L12 17.1l-6.55 4.68a.6.6 0 0 1-.95-.48V4.5A1.5 1.5 0 0 1 6 3z"
                           fill={BOOKMARK_ICON_COLORS[bmColor] ?? "#d99b26"}
                         />
                       </svg>
-                    ) : isFav ? (
+                    ) : (
                       <svg
                         viewBox="0 0 24 24"
-                        className="relative z-10"
-                        style={{
-                          width: "2.65cqw",
-                          height: "2.65cqw",
-                        }}
+                        style={{ width: "3cqw", height: "3cqw" }}
                       >
                         <path
                           d="M12 2.4l2.85 5.77 6.37.93-4.61 4.49 1.09 6.35L12 16.94l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93L12 2.4z"
@@ -633,19 +773,80 @@ const MushafPageCard = React.memo(function MushafPageCard({
                           strokeLinejoin="round"
                         />
                       </svg>
-                    ) : (
-                      <span
-                        className="font-numbers relative z-10 whitespace-nowrap leading-none text-mushaf-ink"
-                        style={{ fontSize: "5.5cqw" }}
-                      >
-                        {v.marker_code_point}
-                      </span>
                     )}
                   </span>
-                </span>
-              );
-            })
-          )}
+                );
+              })
+            : indexed.lines.map(({ lineIdx, markers }) =>
+                markers.map((v) => {
+                  const isFav = favoriteIds.has(v.verse_id);
+                  const bmColor = bmByVerse.get(v.verse_id);
+                  const topPct =
+                    ((lineIdx * 160 - 36 + (v.marker_y ?? 0.5) * 232) / 2400) * 100;
+                  return (
+                    <span
+                      key={`mk-${v.verse_id}`}
+                      className="pointer-events-none absolute z-30 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+                      style={{
+                        left: `${(v.marker_x ?? 0.5) * 100}%`,
+                        top: `${topPct}%`,
+                        width: "5.7cqw",
+                        height: "5.7cqw",
+                      }}
+                    >
+                      <span
+                        className="relative inline-flex h-full w-full items-center justify-center"
+                      >
+                        <img
+                          src={verseMarkerImg}
+                          alt=""
+                          draggable={false}
+                          className="absolute inset-0 h-full w-full object-contain opacity-90"
+                        />
+                        {bmColor ? (
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="relative z-10"
+                            style={{
+                              width: "2.5cqw",
+                              height: "2.5cqw",
+                            }}
+                          >
+                            <path
+                              d="M6 3h12a1.5 1.5 0 0 1 1.5 1.5v16.8a.6.6 0 0 1-.95.48L12 17.1l-6.55 4.68a.6.6 0 0 1-.95-.48V4.5A1.5 1.5 0 0 1 6 3z"
+                              fill={BOOKMARK_ICON_COLORS[bmColor] ?? "#d99b26"}
+                            />
+                          </svg>
+                        ) : isFav ? (
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="relative z-10"
+                            style={{
+                              width: "2.65cqw",
+                              height: "2.65cqw",
+                            }}
+                          >
+                            <path
+                              d="M12 2.4l2.85 5.77 6.37.93-4.61 4.49 1.09 6.35L12 16.94l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93L12 2.4z"
+                              fill="#d96b00"
+                              stroke="#f59e0b"
+                              strokeWidth="1.6"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        ) : (
+                          <span
+                            className="font-numbers relative z-10 whitespace-nowrap leading-none text-mushaf-ink"
+                            style={{ fontSize: "5.5cqw" }}
+                          >
+                            {v.marker_code_point}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  );
+                })
+              )}
         </div>
       ) : (
         /* Uthmanic Text Reflow Mode */
@@ -830,6 +1031,9 @@ export function MushafView({
   onBackgroundClick,
 }: MushafViewProps) {
   const dualPage = useAyahStore((s) => s.settings.dual_page);
+  const mushafLayout = useAyahStore(
+    (s) => s.settings.mushaf_layout || "king_abdullah"
+  );
   const selectVerse = useAyahStore((s) => s.selectVerse);
 
   const step = dualPage ? 2 : 1;
@@ -884,11 +1088,11 @@ export function MushafView({
     }
 
     const timer = setTimeout(() => {
-      void preloadPagesData(candidatePages);
+      void preloadPagesData(candidatePages, mushafLayout);
     }, 35);
 
     return () => clearTimeout(timer);
-  }, [rightNum, dualPage, step]);
+  }, [rightNum, dualPage, step, mushafLayout]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     if (e.touches.length !== 1) {
@@ -1060,7 +1264,7 @@ export function MushafView({
       <div className="relative my-auto w-full shrink-0">
         {spreads.map((sp) => (
           <div
-            key={`${dualPage ? "d" : "s"}-${sp.rightNum}`}
+            key={`${mushafLayout}-${dualPage ? "d" : "s"}-${sp.rightNum}`}
             aria-hidden={!sp.isActive}
             inert={!sp.isActive ? true : undefined}
             style={

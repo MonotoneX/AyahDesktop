@@ -1,41 +1,62 @@
-import { type MushafPageData, tauriInvoke } from "@/lib/tauri";
+import {
+  type MushafLayout,
+  type MushafPageData,
+  tauriInvoke,
+} from "@/lib/tauri";
 
 const PAGE_CACHE_LIMIT = 80;
-const pageDataCache = new Map<number, MushafPageData>();
-const inFlightPages = new Map<number, Promise<MushafPageData>>();
+const pageDataCache = new Map<string, MushafPageData>();
+const inFlightPages = new Map<string, Promise<MushafPageData>>();
 
-function setCachedPage(pageNum: number, data: MushafPageData) {
-  if (pageDataCache.has(pageNum)) {
-    pageDataCache.delete(pageNum);
+export function pageCacheKey(layout: MushafLayout, pageNumber: number): string {
+  const clamped = Math.max(1, Math.min(604, pageNumber));
+  return `${layout}:${clamped}`;
+}
+
+export function clearPageCache(): void {
+  pageDataCache.clear();
+  inFlightPages.clear();
+}
+
+function setCachedPage(key: string, data: MushafPageData) {
+  if (pageDataCache.has(key)) {
+    pageDataCache.delete(key);
   } else if (pageDataCache.size >= PAGE_CACHE_LIMIT) {
     const oldest = pageDataCache.keys().next().value;
     if (oldest !== undefined) {
       pageDataCache.delete(oldest);
     }
   }
-  pageDataCache.set(pageNum, data);
+  pageDataCache.set(key, data);
 }
 
 /** Synchronous lookup for already-loaded/preloaded page metadata (touches LRU). */
-export function getCachedPageSync(pageNumber: number): MushafPageData | undefined {
-  const clamped = Math.max(1, Math.min(604, pageNumber));
-  const hit = pageDataCache.get(clamped);
+export function getCachedPageSync(
+  pageNumber: number,
+  layout: MushafLayout = "king_abdullah"
+): MushafPageData | undefined {
+  const key = pageCacheKey(layout, pageNumber);
+  const hit = pageDataCache.get(key);
   if (hit) {
-    pageDataCache.delete(clamped);
-    pageDataCache.set(clamped, hit);
+    pageDataCache.delete(key);
+    pageDataCache.set(key, hit);
   }
   return hit;
 }
 
 /** Deduplicated, LRU-cached page metadata fetch backed by Rust's async cached `get_page`. */
-export function getPageData(pageNumber: number): Promise<MushafPageData> {
+export function getPageData(
+  pageNumber: number,
+  layout: MushafLayout = "king_abdullah"
+): Promise<MushafPageData> {
   const clamped = Math.max(1, Math.min(604, pageNumber));
-  const cached = getCachedPageSync(clamped);
+  const key = pageCacheKey(layout, clamped);
+  const cached = getCachedPageSync(clamped, layout);
   if (cached) {
     return Promise.resolve(cached);
   }
 
-  const existing = inFlightPages.get(clamped);
+  const existing = inFlightPages.get(key);
   if (existing) {
     return existing;
   }
@@ -44,16 +65,16 @@ export function getPageData(pageNumber: number): Promise<MushafPageData> {
     pageNumber: clamped,
   })
     .then((data) => {
-      setCachedPage(clamped, data);
-      inFlightPages.delete(clamped);
+      setCachedPage(key, data);
+      inFlightPages.delete(key);
       return data;
     })
     .catch((err) => {
-      inFlightPages.delete(clamped);
+      inFlightPages.delete(key);
       throw err;
     });
 
-  inFlightPages.set(clamped, promise);
+  inFlightPages.set(key, promise);
   return promise;
 }
 
@@ -61,11 +82,15 @@ export function getPageData(pageNumber: number): Promise<MushafPageData> {
  * Batch-preloads multiple Mushaf pages in ONE single IPC call (`get_pages`)
  * and populates the shared JS cache read by both `pageAtomFamily` and `MushafPageCard`.
  */
-export function preloadPagesData(pageNumbers: number[]): Promise<void> {
+export function preloadPagesData(
+  pageNumbers: number[],
+  layout: MushafLayout = "king_abdullah"
+): Promise<void> {
   const missing: number[] = [];
   for (const raw of pageNumbers) {
     if (raw < 1 || raw > 604) continue;
-    if (!pageDataCache.has(raw) && !inFlightPages.has(raw) && !missing.includes(raw)) {
+    const key = pageCacheKey(layout, raw);
+    if (!pageDataCache.has(key) && !inFlightPages.has(key) && !missing.includes(raw)) {
       missing.push(raw);
     }
   }
@@ -79,28 +104,29 @@ export function preloadPagesData(pageNumbers: number[]): Promise<void> {
 
   // Register individual in-flight resolvers so concurrent `getPageData()` calls share this batch
   for (const p of missing) {
+    const key = pageCacheKey(layout, p);
     const perPage = batchPromise
       .then((list) => {
         const found = list.find((item) => item.info.number === p);
         if (!found) {
           throw new Error(`Page ${p} missing from batch response`);
         }
-        setCachedPage(p, found);
-        inFlightPages.delete(p);
+        setCachedPage(key, found);
+        inFlightPages.delete(key);
         return found;
       })
       .catch((err) => {
-        inFlightPages.delete(p);
+        inFlightPages.delete(key);
         throw err;
       });
-    inFlightPages.set(p, perPage);
+    inFlightPages.set(key, perPage);
     void perPage.catch(() => {});
   }
 
   return batchPromise
     .then((list) => {
       for (const item of list) {
-        setCachedPage(item.info.number, item);
+        setCachedPage(pageCacheKey(layout, item.info.number), item);
       }
     })
     .catch(() => {});

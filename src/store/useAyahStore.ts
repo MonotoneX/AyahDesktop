@@ -8,14 +8,18 @@ import {
   type Chapter,
   type FavoriteWithVerse,
   type KhatmahPlan,
+  type MushafDownloadProgress,
+  type MushafLayoutStatus,
   type NoteWithVerse,
   type Part,
   type Quarter,
   type Reciter,
+  type SetLayoutPayload,
   type Timing,
   type Verse,
   tauriInvoke,
 } from "@/lib/tauri";
+import { clearPageCache } from "@/lib/pageCache";
 
 export type SidebarTab =
   | "suras"
@@ -63,6 +67,9 @@ interface AyahStoreState {
   quarters: Quarter[];
   reciters: Reciter[];
   books: BookStatus[];
+  mushaf1405Status: MushafLayoutStatus;
+  isDownloadingMushaf: boolean;
+  mushafDownloadProgress: MushafDownloadProgress | null;
   settings: AppSettings;
   bookmarks: Bookmark[];
   favorites: FavoriteWithVerse[];
@@ -99,6 +106,10 @@ interface AyahStoreState {
   updateSettings: (patch: Partial<AppSettings>) => void;
   saveLastPage: (page: number) => void;
   setBooks: (books: BookStatus[]) => void;
+  setMushaf1405Status: (status: MushafLayoutStatus) => void;
+  setIsDownloadingMushaf: (downloading: boolean) => void;
+  setMushafDownloadProgress: (progress: MushafDownloadProgress | null) => void;
+  applyLayoutSwitch: (payload: SetLayoutPayload) => void;
   setBookmarks: (bookmarks: Bookmark[]) => void;
   setFavorites: (favorites: FavoriteWithVerse[]) => void;
   setNotes: (notes: NoteWithVerse[]) => void;
@@ -145,6 +156,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   last_page: 1,
   theme: "light",
   render_mode: "mushaf_images",
+  mushaf_layout: "king_abdullah",
   dual_page: false,
   selected_book_id: "ar-mokhtasar",
   selected_book_ids: ["ar-mokhtasar"],
@@ -202,6 +214,13 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   quarters: [],
   reciters: [],
   books: [],
+  mushaf1405Status: {
+    layout: "king_fahd_1405",
+    downloaded: false,
+    size_bytes: null,
+  },
+  isDownloadingMushaf: false,
+  mushafDownloadProgress: null,
   settings: DEFAULT_SETTINGS,
   bookmarks: [],
   favorites: [],
@@ -260,6 +279,11 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
       quarters: payload.quarters,
       reciters: payload.reciters,
       books: payload.books,
+      mushaf1405Status: payload.mushaf_1405_status ?? {
+        layout: "king_fahd_1405",
+        downloaded: false,
+        size_bytes: null,
+      },
       settings: mergedSettings,
       bookmarks: payload.bookmarks,
       favorites: payload.favorites,
@@ -292,6 +316,23 @@ export const useAyahStore = create<AyahStoreState>((set, get) => ({
   },
 
   setBooks: (books) => set({ books }),
+  setMushaf1405Status: (mushaf1405Status) => set({ mushaf1405Status }),
+  setIsDownloadingMushaf: (isDownloadingMushaf) => set({ isDownloadingMushaf }),
+  setMushafDownloadProgress: (mushafDownloadProgress) =>
+    set({ mushafDownloadProgress }),
+  applyLayoutSwitch: (payload) => {
+    clearPageCache();
+    set((s) => ({
+      settings: { ...s.settings, mushaf_layout: payload.layout },
+      mushaf1405Status: payload.mushaf_1405_status,
+      quarters: payload.quarters,
+      bookmarks: payload.bookmarks,
+      favorites: payload.favorites,
+      notes: payload.notes,
+      selectedVerse: null,
+      verseContextMenu: null,
+    }));
+  },
   setBookmarks: (bookmarks) => set({ bookmarks }),
   setFavorites: (favorites) => set({ favorites }),
   setNotes: (notes) => set({ notes }),
