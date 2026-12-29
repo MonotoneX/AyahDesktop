@@ -78,7 +78,7 @@ impl TafsirRepository {
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(Into::into)
     }
 
-    /// Queries all Tafsir entries on a given Mushaf page.
+    /// Queries all Tafsir entries on a given Mushaf page (Ayah / King Abdullah pagination).
     pub fn entries_for_page(&self, book_id: &str, page_number: i32) -> Result<Vec<BookEntry>> {
         let Some(db_path) = self.resolve_book_db_path(book_id) else {
             return Ok(Vec::new());
@@ -92,6 +92,29 @@ impl TafsirRepository {
              ORDER BY id ASC",
         )?;
         let rows = stmt.query_map([page_number], map_book_entry)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(Into::into)
+    }
+
+    /// Queries all Tafsir entries matching an explicit list of `verse_id`s (layout-agnostic page query).
+    pub fn entries_for_verses(&self, book_id: &str, verse_ids: &[i32]) -> Result<Vec<BookEntry>> {
+        if verse_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let Some(db_path) = self.resolve_book_db_path(book_id) else {
+            return Ok(Vec::new());
+        };
+        let conn = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .with_context(|| format!("Failed to open book DB {}", db_path.display()))?;
+        let placeholders = vec!["?"; verse_ids.len()].join(", ");
+        let sql = format!(
+            "SELECT id, kind, text, emphases, chapterNumber, pageNumber, verseNumber, verseID
+             FROM bookEntry
+             WHERE verseID IN ({placeholders}) AND kind != 'chapter' AND kind != 'basmalah'
+             ORDER BY id ASC"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let params_iter = rusqlite::params_from_iter(verse_ids.iter());
+        let rows = stmt.query_map(params_iter, map_book_entry)?;
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(Into::into)
     }
 }

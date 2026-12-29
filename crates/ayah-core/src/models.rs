@@ -58,6 +58,14 @@ pub struct ChapterHeader {
     pub line: i32,
     pub center_x: f32,
     pub center_y: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_x: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_y: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub right_x: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom_y: Option<f32>,
 }
 
 /// A single Ayah (Verse) of the Quran.
@@ -82,7 +90,7 @@ pub struct Verse {
     pub marker_code_point: Option<String>,
 }
 
-/// Bounding rectangle on a specific Mushaf line (0..14) in normalized [0..1] X coordinates.
+/// Bounding rectangle on a specific Mushaf line (0..14) in normalized [0..1] coordinates.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct VerseHighlight {
     pub verse_id: i32,
@@ -90,6 +98,23 @@ pub struct VerseHighlight {
     pub line: i32,
     pub left_x: f32,
     pub right_x: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_y: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom_y: Option<f32>,
+}
+
+/// Exact normalized bounding box for a quarter star (`۞`) on a Mushaf page.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PageQuarterMarker {
+    pub quarter_id: i64,
+    pub hizb_number: i32,
+    pub hizb_fraction: i32,
+    pub line: i32,
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
 }
 
 /// Complete renderable data for a single Mushaf page.
@@ -100,6 +125,8 @@ pub struct MushafPageData {
     pub chapter_headers: Vec<ChapterHeader>,
     pub verses: Vec<Verse>,
     pub highlights: Vec<VerseHighlight>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quarter_marker: Option<PageQuarterMarker>,
 }
 
 /// Category in `assets/books/books.json`.
@@ -376,12 +403,50 @@ fn default_selected_book_ids() -> Vec<String> {
     vec!["ar-mokhtasar".to_string()]
 }
 
+/// Mushaf print edition / page layout.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
+pub enum MushafLayout {
+    /// Ayah's bundled Madani Mushaf (2nd Edition / 1421H–1441H, commonly called King Abdullah edition).
+    #[default]
+    #[serde(rename = "king_abdullah")]
+    KingAbdullah,
+    /// Classic Madani Mushaf 1405H (1st Edition, King Fahd Complex — on-demand download).
+    #[serde(rename = "king_fahd_1405")]
+    KingFahd1405,
+}
+
+impl MushafLayout {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            MushafLayout::KingAbdullah => "king_abdullah",
+            MushafLayout::KingFahd1405 => "king_fahd_1405",
+        }
+    }
+
+    pub fn arabic_label(&self) -> &'static str {
+        match self {
+            MushafLayout::KingAbdullah => "طبعة الملك عبدالله",
+            MushafLayout::KingFahd1405 => "طبعة الملك فهد (١٤٠٥هـ)",
+        }
+    }
+}
+
+/// Availability and local disk status of an optional Mushaf layout pack.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MushafLayoutStatus {
+    pub layout: MushafLayout,
+    pub downloaded: bool,
+    pub size_bytes: Option<u64>,
+}
+
 /// Persistent desktop user settings.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AppSettings {
     pub last_page: i32,
     pub theme: ThemeMode,
     pub render_mode: MushafRenderMode,
+    #[serde(default)]
+    pub mushaf_layout: MushafLayout,
     pub dual_page: bool,
     pub selected_book_id: String,
     #[serde(default = "default_selected_book_ids")]
@@ -401,6 +466,7 @@ impl Default for AppSettings {
             last_page: 1,
             theme: ThemeMode::Light,
             render_mode: MushafRenderMode::MushafImages,
+            mushaf_layout: MushafLayout::KingAbdullah,
             dual_page: false,
             selected_book_id: "ar-mokhtasar".to_string(),
             selected_book_ids: default_selected_book_ids(),

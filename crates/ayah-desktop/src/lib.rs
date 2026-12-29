@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use ayah_core::assets::{
-    audio_cache_dir, mushaf_line_image_path, FONT_HAFS_SMART, FONT_NOTO_SANS_ARABIC,
-    FONT_QURAN_NUMBERS, FONT_QURAN_TITLES,
+    audio_cache_dir, king_fahd_1405_dir, king_fahd_1405_page_image_path, mushaf_line_image_path,
+    FONT_HAFS_SMART, FONT_NOTO_SANS_ARABIC, FONT_QURAN_NUMBERS, FONT_QURAN_TITLES,
 };
 use commands::AppState;
 use tauri::http::{header, Request, Response, StatusCode};
@@ -153,11 +153,12 @@ fn handle_audio_http_conn(mut stream: TcpStream, audio_cache_dir: &Path) -> std:
     Ok(())
 }
 
-/// Bounded in-memory LRU cache of Mushaf line PNG bytes (450 lines = 30 pages ≈ ~5 MB).
+/// Bounded in-memory LRU cache of Mushaf PNG bytes (keyed by `(layout_tag, page, line)`).
+/// `layout_tag = 0` for Ayah 15-line PNGs, `1` for King Fahd 1405H full-page PNGs.
 struct PngLruCache {
     capacity: usize,
     tick: u64,
-    entries: HashMap<(i32, i32), (u64, Vec<u8>)>,
+    entries: HashMap<(u8, i32, i32), (u64, Vec<u8>)>,
 }
 
 impl PngLruCache {
@@ -169,7 +170,7 @@ impl PngLruCache {
         }
     }
 
-    fn get(&mut self, key: (i32, i32)) -> Option<Vec<u8>> {
+    fn get(&mut self, key: (u8, i32, i32)) -> Option<Vec<u8>> {
         self.tick = self.tick.wrapping_add(1);
         let tick = self.tick;
         if let Some(entry) = self.entries.get_mut(&key) {
@@ -179,7 +180,7 @@ impl PngLruCache {
         None
     }
 
-    fn insert(&mut self, key: (i32, i32), data: Vec<u8>) {
+    fn insert(&mut self, key: (u8, i32, i32), data: Vec<u8>) {
         self.tick = self.tick.wrapping_add(1);
         let tick = self.tick;
         if self.entries.len() >= self.capacity && !self.entries.contains_key(&key) {
@@ -220,6 +221,7 @@ fn not_found_response() -> Response<Vec<u8>> {
 
 fn serve_ayah_asset_async(
     assets_dir: Arc<PathBuf>,
+    king_fahd_dir: Arc<PathBuf>,
     png_cache: Arc<Mutex<PngLruCache>>,
     request: Request<Vec<u8>>,
     responder: tauri::UriSchemeResponder,
@@ -252,7 +254,7 @@ fn serve_ayah_asset_async(
         }
     }
 
-    // 2. Mushaf line PNGs (LRU memory cache fast-path + off-main-thread disk I/O)
+    // 2. Ayah (King Abdullah) 15-line Mushaf PNGs
     if let Some(rest) = trimmed.strip_prefix("quran-images/") {
         let mut parts = rest.split('/');
         if let (Some(page_s), Some(file_s), None) = (parts.next(), parts.next(), parts.next()) {
@@ -260,7 +262,7 @@ fn serve_ayah_asset_async(
                 if let Ok(line) = line_s.parse::<i32>() {
                     if (1..=604).contains(&page) && (1..=15).contains(&line) {
                         if let Ok(mut cache) = png_cache.lock() {
-                            if let Some(cached) = cache.get((page, line)) {
+                            if let Some(cached) = cache.get((0, page, line)) {
                                 responder.respond(build_png_response(cached));
                                 return;
                             }
@@ -271,7 +273,7 @@ fn serve_ayah_asset_async(
                             match std::fs::read(&img_path) {
                                 Ok(data) => {
                                     if let Ok(mut cache) = png_cache.lock() {
-                                        cache.insert((page, line), data.clone());
+                                        cache.insert((0, page, line), data.clone());
                                     }
                                     responder.respond(build_png_response(data));
                                 }
@@ -287,15 +289,49 @@ fn serve_ayah_asset_async(
         }
     }
 
+    // 3. On-demand King Fahd 1405H full-page Mushaf PNGs
+    if let Some(rest) = trimmed.strip_prefix("king-fahd-1405/") {
+        if let Some(page_s) = rest.strip_suffix(".png") {
+            if let Ok(page) = page_s.parse::<i32>() {
+                if (1..=604).contains(&page) {
+                    if let Ok(mut cache) = png_cache.lock() {
+                        if let Some(cached) = cache.get((1, page, 0)) {
+                            responder.respond(build_png_response(cached));
+                            return;
+                        }
+                    }
+
+                    tauri::async_runtime::spawn_blocking(move || {
+                        let img_path = king_fahd_1405_page_image_path(&king_fahd_dir, page);
+                        match std::fs::read(&img_path) {
+                            Ok(data) => {
+                                if let Ok(mut cache) = png_cache.lock() {
+                                    cache.insert((1, page, 0), data.clone());
+                                }
+                                responder.respond(build_png_response(data));
+                            }
+                            Err(_) => {
+                                responder.respond(not_found_response());
+                            }
+                        }
+                    });
+                    return;
+                }
+            }
+        }
+    }
+
     responder.respond(not_found_response());
 }
 
 pub fn run(context: tauri::Context) {
     let audio_dir = audio_cache_dir();
+    let kf_dir = king_fahd_1405_dir();
     let local_audio_port = start_local_audio_server(audio_dir.clone());
 
-    let app_state = AppState::init(audio_dir, local_audio_port);
+    let app_state = AppState::init(audio_dir, kf_dir.clone(), local_audio_port);
     let assets_dir = Arc::new(app_state.assets_dir.clone());
+    let king_fahd_dir_arc = Arc::new(kf_dir);
     let png_cache = Arc::new(Mutex::new(PngLruCache::new(450)));
 
     let mut builder = tauri::Builder::default()
@@ -304,6 +340,7 @@ pub fn run(context: tauri::Context) {
         .register_asynchronous_uri_scheme_protocol("ayah", move |_ctx, request, responder| {
             serve_ayah_asset_async(
                 Arc::clone(&assets_dir),
+                Arc::clone(&king_fahd_dir_arc),
                 Arc::clone(&png_cache),
                 request,
                 responder,
@@ -317,6 +354,10 @@ pub fn run(context: tauri::Context) {
             commands::search_verses,
             commands::get_tafsir,
             commands::download_book,
+            commands::get_mushaf_layout_status,
+            commands::download_mushaf_layout,
+            commands::set_mushaf_layout,
+            commands::delete_mushaf_layout,
             commands::get_audio_download_status,
             commands::get_audio_stream,
             commands::download_chapter_audio,

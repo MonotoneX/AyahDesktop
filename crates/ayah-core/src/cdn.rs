@@ -3,11 +3,26 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
 use reqwest::Client;
+use serde::Serialize;
+use tokio::io::AsyncWriteExt;
 
+use crate::assets::{is_king_fahd_1405_installed, king_fahd_1405_db_path};
 use crate::models::BookType;
 
 pub const BOOKS_CDN_BASE: &str = "https://cdn.ayah.app/books";
 pub const AUDIO_CDN_BASE: &str = "https://audio.ayah.app";
+/// Official AyahDesktop GitHub release URL hosting the on-demand King Fahd 1405H Mushaf pack.
+pub const KING_FAHD_1405_PACK_URL: &str =
+    "https://github.com/MonotoneX/AyahDesktop/releases/download/assets-v1/king-fahd-1405.zip";
+
+/// Streaming download/extraction progress payload for large optional asset packs.
+#[derive(Debug, Clone, Serialize)]
+pub struct DownloadProgress {
+    pub phase: String,
+    pub downloaded_bytes: u64,
+    pub total_bytes: Option<u64>,
+    pub percent: u8,
+}
 
 /// HTTP client for Ayah's static CDN endpoints (Tafsir `.db.zip` books and reciter `.mp3` tracks).
 #[derive(Clone)]
@@ -115,5 +130,126 @@ impl CdnClient {
         tokio::fs::write(&tmp_path, &bytes).await?;
         tokio::fs::rename(&tmp_path, &file_path).await?;
         Ok(file_path)
+    }
+
+    /// Streams and extracts the King Fahd 1405H Mushaf pack (`king-fahd-1405.zip`) from GitHub
+    /// Releases into `dest_dir`, reporting download and extraction progress via `on_progress`.
+    pub async fn download_king_fahd_1405<F>(
+        &self,
+        dest_dir: &Path,
+        mut on_progress: F,
+    ) -> Result<()>
+    where
+        F: FnMut(DownloadProgress) + Send + 'static,
+    {
+        tokio::fs::create_dir_all(dest_dir).await?;
+        let tmp_zip = dest_dir.join("king-fahd-1405.zip.part");
+
+        let url = std::env::var("AYAH_KING_FAHD_URL")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| KING_FAHD_1405_PACK_URL.to_string());
+
+        let mut resp = self
+            .http
+            .get(&url)
+            .send()
+            .await
+            .with_context(|| format!("فشل الاتصال بالخادم لتحميل مصحف الملك فهد: {url}"))?
+            .error_for_status()
+            .with_context(|| format!("تعذر تحميل ملفات مصحف الملك فهد من {url}"))?;
+
+        let total_bytes = resp.content_length();
+        let mut downloaded_bytes: u64 = 0;
+        let mut last_emitted_pct: i16 = -1;
+
+        on_progress(DownloadProgress {
+            phase: "downloading".to_string(),
+            downloaded_bytes: 0,
+            total_bytes,
+            percent: 0,
+        });
+
+        {
+            let mut file = tokio::fs::File::create(&tmp_zip).await?;
+            while let Some(chunk) = resp.chunk().await? {
+                file.write_all(&chunk).await?;
+                downloaded_bytes += chunk.len() as u64;
+                let pct = total_bytes
+                    .filter(|&t| t > 0)
+                    .map(|t| ((downloaded_bytes.saturating_mul(90)) / t).min(90) as u8)
+                    .unwrap_or(0);
+                if pct as i16 != last_emitted_pct {
+                    last_emitted_pct = pct as i16;
+                    on_progress(DownloadProgress {
+                        phase: "downloading".to_string(),
+                        downloaded_bytes,
+                        total_bytes,
+                        percent: pct,
+                    });
+                }
+            }
+            file.flush().await?;
+        }
+
+        on_progress(DownloadProgress {
+            phase: "extracting".to_string(),
+            downloaded_bytes,
+            total_bytes,
+            percent: 92,
+        });
+
+        let dest_owned = dest_dir.to_path_buf();
+        let zip_owned = tmp_zip.clone();
+        let extract_result = tokio::task::spawn_blocking(move || -> Result<()> {
+            let file = std::fs::File::open(&zip_owned)?;
+            let mut archive = zip::ZipArchive::new(file)?;
+            let pages_dir = dest_owned.join("pages");
+            std::fs::create_dir_all(&pages_dir)?;
+
+            for i in 0..archive.len() {
+                let mut entry = archive.by_index(i)?;
+                let name = entry.name().to_string();
+                if name.contains("..") {
+                    continue;
+                }
+                if name == "madani_1405.db" {
+                    let db_tmp = dest_owned.join("madani_1405.db.part");
+                    let mut out = std::fs::File::create(&db_tmp)?;
+                    std::io::copy(&mut entry, &mut out)?;
+                    drop(out);
+                    std::fs::rename(&db_tmp, king_fahd_1405_db_path(&dest_owned))?;
+                } else if let Some(file_name) = name.strip_prefix("pages/") {
+                    if !file_name.is_empty()
+                        && !file_name.contains('/')
+                        && file_name.ends_with(".png")
+                    {
+                        let out_path = pages_dir.join(file_name);
+                        let mut out = std::fs::File::create(&out_path)?;
+                        std::io::copy(&mut entry, &mut out)?;
+                    }
+                }
+            }
+
+            if !is_king_fahd_1405_installed(&dest_owned) {
+                return Err(anyhow!(
+                    "الأرشيف المحمّل لا يحتوي على ملفات مصحف الملك فهد الكاملة"
+                ));
+            }
+            Ok(())
+        })
+        .await;
+
+        let _ = tokio::fs::remove_file(&tmp_zip).await;
+        extract_result??;
+
+        on_progress(DownloadProgress {
+            phase: "ready".to_string(),
+            downloaded_bytes,
+            total_bytes,
+            percent: 100,
+        });
+
+        Ok(())
     }
 }

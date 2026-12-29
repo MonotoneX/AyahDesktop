@@ -117,6 +117,61 @@ pub fn mushaf_line_image_path(assets_dir: &Path, page_number: i32, line_1_based:
         .join(format!("{line_1_based}.png"))
 }
 
+/// Returns the root directory for on-demand downloaded Mushaf layout packs.
+///
+/// Honors `AYAH_MUSHAF_DIR` when set and non-empty; otherwise `<user_data_dir>/mushaf`.
+pub fn mushaf_packs_dir() -> PathBuf {
+    let dir = std::env::var("AYAH_MUSHAF_DIR")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| user_data_dir().join("mushaf"));
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+/// Directory storing the on-demand King Fahd 1405H Mushaf pack (`madani_1405.db` + `pages/`).
+pub fn king_fahd_1405_dir() -> PathBuf {
+    mushaf_packs_dir().join("king_fahd_1405")
+}
+
+/// Path to the King Fahd 1405H layout overlay SQLite database.
+pub fn king_fahd_1405_db_path(pack_dir: &Path) -> PathBuf {
+    pack_dir.join("madani_1405.db")
+}
+
+/// Path to a King Fahd 1405H full-page PNG (`<pack_dir>/pages/page{page:03}.png`).
+pub fn king_fahd_1405_page_image_path(pack_dir: &Path, page_number: i32) -> PathBuf {
+    pack_dir
+        .join("pages")
+        .join(format!("page{page_number:03}.png"))
+}
+
+/// Returns `true` when the King Fahd 1405H overlay DB and page images are present locally.
+pub fn is_king_fahd_1405_installed(pack_dir: &Path) -> bool {
+    king_fahd_1405_db_path(pack_dir).exists()
+        && king_fahd_1405_page_image_path(pack_dir, 1).exists()
+        && king_fahd_1405_page_image_path(pack_dir, 604).exists()
+}
+
+/// Recursively calculates the total disk size in bytes of a directory.
+pub fn dir_size_bytes(dir: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut total = 0u64;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            total += dir_size_bytes(&path);
+        } else if let Ok(meta) = entry.metadata() {
+            total += meta.len();
+        }
+    }
+    total
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

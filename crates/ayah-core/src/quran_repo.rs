@@ -6,8 +6,8 @@ use rusqlite::{params, Connection, OpenFlags};
 
 use crate::arabic::normalize_arabic;
 use crate::models::{
-    Chapter, ChapterHeader, MushafPageData, PageInfo, Part, Quarter, SearchResult, Verse,
-    VerseHighlight,
+    Bookmark, Chapter, ChapterHeader, MushafPageData, PageInfo, PageQuarterMarker, Part, Quarter,
+    SearchResult, Verse, VerseHighlight,
 };
 
 /// Read-only repository backed by `assets/databases/quran.db`.
@@ -171,6 +171,10 @@ impl QuranRepository {
                         line: row.get(2)?,
                         center_x: row.get(3)?,
                         center_y: row.get(4)?,
+                        left_x: None,
+                        top_y: None,
+                        right_x: None,
+                        bottom_y: None,
                     })
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -204,6 +208,8 @@ impl QuranRepository {
                         line: row.get(2)?,
                         left_x: row.get(3)?,
                         right_x: row.get(4)?,
+                        top_y: None,
+                        bottom_y: None,
                     })
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -216,6 +222,7 @@ impl QuranRepository {
             chapter_headers,
             verses,
             highlights,
+            quarter_marker: None,
         })
     }
 
@@ -365,4 +372,245 @@ fn map_verse_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Verse> {
         marker_y: row.get(15)?,
         marker_code_point: row.get(16)?,
     })
+}
+
+/// Read-only overlay repository backed by `<user_data_dir>/mushaf/king_fahd_1405/madani_1405.db`.
+///
+/// Remaps page boundaries, highlight bounding rectangles, verse rosette centers, Surah header
+/// calligraphy boxes, and quarter star boxes onto Ayah's canonical 6,236 verses so every feature
+/// (audio, Tafsir, bookmarks, favorites, notes, search, khatmah) stays 100% consistent.
+pub struct Madani1405Overlay {
+    conn: Connection,
+    verse_page_map: HashMap<i32, i32>,
+    quarter_page_map: HashMap<i64, i32>,
+}
+
+impl Madani1405Overlay {
+    pub fn open(db_path: impl AsRef<Path>) -> Result<Self> {
+        let path = db_path.as_ref();
+        let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .with_context(|| {
+                format!(
+                    "Failed to open King Fahd 1405H layout DB at {}",
+                    path.display()
+                )
+            })?;
+
+        let mut verse_page_map = HashMap::with_capacity(6236);
+        {
+            let mut stmt = conn.prepare("SELECT verse_id, page_number FROM verse_pages")?;
+            let rows = stmt.query_map([], |row| Ok((row.get::<_, i32>(0)?, row.get::<_, i32>(1)?)))?;
+            for r in rows {
+                let (vid, p) = r?;
+                verse_page_map.insert(vid, p);
+            }
+        }
+
+        let mut quarter_page_map = HashMap::with_capacity(240);
+        {
+            let mut stmt = conn.prepare("SELECT identifier, start_page FROM quarters")?;
+            let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i32>(1)?)))?;
+            for r in rows {
+                let (qid, p) = r?;
+                quarter_page_map.insert(qid, p);
+            }
+        }
+
+        Ok(Self {
+            conn,
+            verse_page_map,
+            quarter_page_map,
+        })
+    }
+
+    pub fn page_for_verse(&self, verse_id: i32) -> Option<i32> {
+        self.verse_page_map.get(&verse_id).copied()
+    }
+
+    pub fn remap_verse(&self, verse: &mut Verse) {
+        if let Some(p) = self.page_for_verse(verse.verse_id) {
+            verse.page_number = p;
+        }
+    }
+
+    pub fn remap_quarters(&self, quarters: &mut [Quarter]) {
+        for q in quarters {
+            if let Some(&p) = self.quarter_page_map.get(&q.identifier) {
+                q.start_page = p;
+            }
+        }
+    }
+
+    pub fn remap_search_results(&self, results: &mut [SearchResult]) {
+        for r in results {
+            if let Some(p) = self.page_for_verse(r.verse_id) {
+                r.page_number = p;
+            }
+        }
+    }
+
+    pub fn remap_bookmarks(&self, bookmarks: &mut [Bookmark]) {
+        for bm in bookmarks {
+            if let Some(p) = self.page_for_verse(bm.verse_id) {
+                bm.page_number = p;
+            }
+        }
+    }
+
+    /// Returns ordered `verse_id`s appearing on a King Fahd 1405H page.
+    pub fn verse_ids_on_page(&self, page_number: i32) -> Result<Vec<i32>> {
+        let page_num = page_number.clamp(1, 604);
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT verse_id FROM verse_pages WHERE page_number = ?1 ORDER BY verse_id ASC",
+        )?;
+        let rows = stmt
+            .query_map([page_num], |row| row.get::<_, i32>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Builds complete renderable `MushafPageData` for a King Fahd 1405H page (1..=604).
+    pub fn get_page(&self, base: &QuranRepository, page_number: i32) -> Result<MushafPageData> {
+        let page_num = page_number.clamp(1, 604);
+
+        let info: PageInfo = {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT number, is_right, part_number, quarter_id, chapter_numbers
+                 FROM pages WHERE number = ?1",
+            )?;
+            stmt.query_row([page_num], |row| {
+                let raw_chapters: String = row.get(4)?;
+                let chapter_numbers: Vec<i32> =
+                    serde_json::from_str(&raw_chapters).unwrap_or_default();
+                Ok(PageInfo {
+                    number: row.get(0)?,
+                    is_right: row.get::<_, i32>(1)? != 0,
+                    part_number: row.get(2)?,
+                    quarter_id: row.get(3)?,
+                    chapter_numbers,
+                })
+            })?
+        };
+
+        let mut chapters = Vec::with_capacity(info.chapter_numbers.len());
+        for &ch_num in &info.chapter_numbers {
+            if let Some(ch) = base.chapters_by_number.get(&ch_num) {
+                chapters.push(ch.clone());
+            } else if let Some(ch) = base.get_chapter(ch_num)? {
+                chapters.push(ch);
+            }
+        }
+
+        let chapter_headers = {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT page_number, chapter_number, line, left_x, top_y, right_x, bottom_y
+                 FROM chapter_headers WHERE page_number = ?1 ORDER BY top_y ASC",
+            )?;
+            let out = stmt
+                .query_map([page_num], |row| {
+                    let lx: f32 = row.get(3)?;
+                    let ty: f32 = row.get(4)?;
+                    let rx: f32 = row.get(5)?;
+                    let by: f32 = row.get(6)?;
+                    Ok(ChapterHeader {
+                        page_number: row.get(0)?,
+                        chapter_number: row.get(1)?,
+                        line: row.get(2)?,
+                        center_x: (lx + rx) * 0.5,
+                        center_y: (ty + by) * 0.5,
+                        left_x: Some(lx),
+                        top_y: Some(ty),
+                        right_x: Some(rx),
+                        bottom_y: Some(by),
+                    })
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            out
+        };
+
+        let marker_map: HashMap<i32, (i32, f32, f32)> = {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT verse_id, line, center_x, center_y
+                 FROM verse_markers WHERE page_number = ?1",
+            )?;
+            let mut map = HashMap::new();
+            let rows = stmt.query_map([page_num], |row| {
+                Ok((
+                    row.get::<_, i32>(0)?,
+                    row.get::<_, i32>(1)?,
+                    row.get::<_, f32>(2)?,
+                    row.get::<_, f32>(3)?,
+                ))
+            })?;
+            for r in rows {
+                let (vid, line, cx, cy) = r?;
+                map.insert(vid, (line, cx, cy));
+            }
+            map
+        };
+
+        let verse_ids = self.verse_ids_on_page(page_num)?;
+        let mut verses = base.get_verses_by_ids(&verse_ids)?;
+        for v in &mut verses {
+            v.page_number = page_num;
+            if let Some(&(line, cx, cy)) = marker_map.get(&v.verse_id) {
+                v.marker_line = Some(line);
+                v.marker_x = Some(cx);
+                v.marker_y = Some(cy);
+            }
+        }
+
+        let highlights = {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT verse_id, page_number, line, left_x, right_x, top_y, bottom_y
+                 FROM verse_highlights WHERE page_number = ?1 ORDER BY line ASC, right_x DESC",
+            )?;
+            let out = stmt
+                .query_map([page_num], |row| {
+                    Ok(VerseHighlight {
+                        verse_id: row.get(0)?,
+                        page_number: row.get(1)?,
+                        line: row.get(2)?,
+                        left_x: row.get(3)?,
+                        right_x: row.get(4)?,
+                        top_y: Some(row.get(5)?),
+                        bottom_y: Some(row.get(6)?),
+                    })
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            out
+        };
+
+        let quarter_marker = {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT quarter_id, hizb_number, hizb_fraction, line, left_x, top_y, right_x, bottom_y
+                 FROM quarter_markers WHERE page_number = ?1",
+            )?;
+            let mut rows = stmt.query_map([page_num], |row| {
+                Ok(PageQuarterMarker {
+                    quarter_id: row.get(0)?,
+                    hizb_number: row.get(1)?,
+                    hizb_fraction: row.get(2)?,
+                    line: row.get(3)?,
+                    left: row.get(4)?,
+                    top: row.get(5)?,
+                    right: row.get(6)?,
+                    bottom: row.get(7)?,
+                })
+            })?;
+            match rows.next() {
+                Some(r) => Some(r?),
+                None => None,
+            }
+        };
+
+        Ok(MushafPageData {
+            info,
+            chapters,
+            chapter_headers,
+            verses,
+            highlights,
+            quarter_marker,
+        })
+    }
 }

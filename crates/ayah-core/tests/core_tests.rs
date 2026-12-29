@@ -3,7 +3,7 @@ use ayah_core::audio::AudioRepository;
 use ayah_core::cdn::CdnClient;
 use ayah_core::models::{
     AppSettings, BackupData, BackupFavorite, BackupNote, BookType, Bookmark, BookmarkColor,
-    KhatmahPlan, ThemeMode, Timing, VerseHighlight,
+    KhatmahPlan, MushafLayout, ThemeMode, Timing, VerseHighlight,
 };
 use ayah_core::quran_repo::QuranRepository;
 use ayah_core::tafsir_repo::TafsirRepository;
@@ -110,6 +110,8 @@ fn hit_test_and_audio_timing_lookup() {
             line: 5,
             left_x: 0.24,
             right_x: 0.76,
+            top_y: None,
+            bottom_y: None,
         },
         VerseHighlight {
             verse_id: 1,
@@ -117,6 +119,8 @@ fn hit_test_and_audio_timing_lookup() {
             line: 6,
             left_x: 0.15,
             right_x: 0.85,
+            top_y: None,
+            bottom_y: None,
         },
     ];
     assert_eq!(QuranRepository::hit_test_verse(&highlights, 5, 0.5), Some(0));
@@ -179,6 +183,39 @@ fn bundled_databases_load_and_query_arabic_quran_and_tafsir() {
     assert!(tafsir.is_book_available("ar-mokhtasar"));
     let entries = tafsir.entries_for_verse("ar-mokhtasar", 0).unwrap();
     assert!(!entries.is_empty());
+
+    // Layout-agnostic page Tafsir via explicit verse_ids
+    let page1_vids: Vec<i32> = page1.verses.iter().map(|v| v.verse_id).collect();
+    let page_entries = tafsir.entries_for_verses("ar-mokhtasar", &page1_vids).unwrap();
+    assert!(!page_entries.is_empty());
+
+    // Settings JSON without mushaf_layout deserializes cleanly to KingAbdullah default
+    let legacy_json = r#"{
+        "last_page": 12,
+        "theme": "light",
+        "render_mode": "mushaf_images",
+        "dual_page": false,
+        "selected_book_id": "ar-mokhtasar",
+        "selected_reciter_id": "husary",
+        "continuous_playback": true,
+        "section_highlighting": false
+    }"#;
+    let parsed_settings: AppSettings = serde_json::from_str(legacy_json).unwrap();
+    assert_eq!(parsed_settings.mushaf_layout, MushafLayout::KingAbdullah);
+
+    // Explicit serde wire names match TypeScript MushafLayout union exactly
+    assert_eq!(
+        serde_json::to_string(&MushafLayout::KingAbdullah).unwrap(),
+        "\"king_abdullah\""
+    );
+    assert_eq!(
+        serde_json::to_string(&MushafLayout::KingFahd1405).unwrap(),
+        "\"king_fahd_1405\""
+    );
+    assert_eq!(
+        serde_json::from_str::<MushafLayout>("\"king_fahd_1405\"").unwrap(),
+        MushafLayout::KingFahd1405
+    );
 
     // Audio DB
     let audio_db = assets.join("databases/audio.db");
