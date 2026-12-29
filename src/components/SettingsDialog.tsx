@@ -349,7 +349,7 @@ export function SettingsDialog() {
           {!isDownloadingMushaf && !mushaf1405Status.downloaded && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-muted/70 px-3 py-2 text-[0.78rem]">
               <span className="text-muted-foreground">
-                طبعة الملك فهد (1405هـ) تُحمّل عند الطلب مرة واحدة (~71 MB) وتعمل بعدها بدون إنترنت
+                طبعة الملك فهد (1405هـ) عالية الدقة تُحمّل عند الطلب مرة واحدة (~114 MB) وتعمل بعدها بدون إنترنت
               </span>
               <Button
                 size="sm"

@@ -148,9 +148,10 @@ pub fn king_fahd_1405_page_image_path(pack_dir: &Path, page_number: i32) -> Path
         .join(format!("page{page_number:03}.png"))
 }
 
-/// Returns `true` when the King Fahd 1405H overlay DB and page images are present locally.
+/// Returns `true` when the v2 (1920px true-alpha) King Fahd 1405H overlay DB and page images are present locally.
 pub fn is_king_fahd_1405_installed(pack_dir: &Path) -> bool {
-    king_fahd_1405_db_path(pack_dir).exists()
+    pack_dir.join("pack_v2.json").exists()
+        && king_fahd_1405_db_path(pack_dir).exists()
         && king_fahd_1405_page_image_path(pack_dir, 1).exists()
         && king_fahd_1405_page_image_path(pack_dir, 604).exists()
 }

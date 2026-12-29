@@ -213,7 +213,13 @@ impl CdnClient {
                 if name.contains("..") {
                     continue;
                 }
-                if name == "madani_1405.db" {
+                if name == "pack_v2.json" {
+                    let meta_tmp = dest_owned.join("pack_v2.json.part");
+                    let mut out = std::fs::File::create(&meta_tmp)?;
+                    std::io::copy(&mut entry, &mut out)?;
+                    drop(out);
+                    std::fs::rename(&meta_tmp, dest_owned.join("pack_v2.json"))?;
+                } else if name == "madani_1405.db" {
                     let db_tmp = dest_owned.join("madani_1405.db.part");
                     let mut out = std::fs::File::create(&db_tmp)?;
                     std::io::copy(&mut entry, &mut out)?;

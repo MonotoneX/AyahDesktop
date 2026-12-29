@@ -11,8 +11,10 @@ import quarterMarkersData from "@/data/quarterMarkers.json";
 import {
   type CanvasNormalizedBox,
   type CanvasQuarterStar,
+  KING_FAHD_NATIVE_WIDTH,
   loadKingFahdPageImage,
   loadPageLines,
+  MUSHAF_NATIVE_WIDTH,
   paintKingFahdPageCanvas,
   paintMushafPageCanvas,
   quantizeMushafWidth,
@@ -87,7 +89,7 @@ function MushafPageSkeleton({
         className="grid w-full grid-rows-15 gap-0.5 py-1"
         style={{
           aspectRatio:
-            mushafLayout === "king_fahd_1405" ? "1260 / 2038" : "1440 / 2400",
+            mushafLayout === "king_fahd_1405" ? "1920 / 3106" : "1440 / 2400",
         }}
       >
         {Array.from({ length: 15 }, (_, idx) => (
@@ -367,7 +369,12 @@ const MushafPageCard = React.memo(function MushafPageCard({
 
   const baseWidthPx = dualPage ? 480 : 580;
   const targetWidthPx = Math.round(baseWidthPx * mushafZoom);
-  const bucketWidth = quantizeMushafWidth(targetWidthPx);
+  const bucketWidth = quantizeMushafWidth(
+    targetWidthPx,
+    mushafLayout === "king_fahd_1405"
+      ? KING_FAHD_NATIVE_WIDTH
+      : MUSHAF_NATIVE_WIDTH
+  );
 
   // Check shared synchronous page cache first so preloaded pages render on frame 0 without skeleton flash
   const pageData: MushafPageData | null = AsyncResult.isSuccess(pageResult)
@@ -599,7 +606,7 @@ const MushafPageCard = React.memo(function MushafPageCard({
           ref={gridRef}
           className="relative my-1 w-full select-none overflow-visible"
           style={{
-            aspectRatio: isKingFahd ? "1260 / 2038" : "1440 / 2400",
+            aspectRatio: isKingFahd ? "1920 / 3106" : "1440 / 2400",
             containerType: "inline-size",
           }}
           onMouseLeave={clearDomHover}

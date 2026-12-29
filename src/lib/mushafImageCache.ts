@@ -10,9 +10,9 @@ export const MUSHAF_LINE_HEIGHT = 232;
 /** 14 * 160 + 232 = 2472 logical px (36px above row 0 and 36px below row 14). */
 export const MUSHAF_CANVAS_HEIGHT = 2472;
 
-/** Native King Fahd 1405H full-page PNG dimensions (1260x2038 transparent PNGs). */
-export const KING_FAHD_NATIVE_WIDTH = 1260;
-export const KING_FAHD_NATIVE_HEIGHT = 2038;
+/** Native King Fahd 1405H full-page PNG dimensions (1920x3106 true-alpha anti-aliased PNGs). */
+export const KING_FAHD_NATIVE_WIDTH = 1920;
+export const KING_FAHD_NATIVE_HEIGHT = 3106;
 
 /** Empty transparent 1440x232 Mushaf line PNGs are ~148 bytes. */
 const EMPTY_PNG_BYTE_THRESHOLD = 200;
@@ -27,11 +27,14 @@ let downscaleMidCanvas: HTMLCanvasElement | null = null;
  * downscale stays strictly below 2x (preventing aliasing on older WebKitGTK/Skia
  * compositors such as Ubuntu 22.04 AppImages) while keeping memory bounded.
  */
-export function quantizeMushafWidth(targetCssWidthPx: number): number {
+export function quantizeMushafWidth(
+  targetCssWidthPx: number,
+  maxNativeWidth: number = MUSHAF_NATIVE_WIDTH
+): number {
   const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
   const effectiveScale = Math.max(dpr, 1.5);
   const physical = Math.max(480, Math.ceil(targetCssWidthPx * effectiveScale));
-  return Math.min(MUSHAF_NATIVE_WIDTH, Math.ceil(physical / 160) * 160);
+  return Math.min(maxNativeWidth, Math.ceil(physical / 160) * 160);
 }
 
 export function releaseDecodedLines(lines: DecodedPageLines): void {
@@ -317,7 +320,7 @@ export interface PaintKingFahdCanvasOptions {
 }
 
 /**
- * Loads and progressively downscales a single full-page King Fahd 1405H PNG (`1260x2038`).
+ * Loads and progressively downscales a single full-page King Fahd 1405H PNG (`1920x3106`).
  */
 export function loadKingFahdPageImage(
   pageNumber: number,
@@ -333,7 +336,7 @@ export function loadKingFahdPageImage(
 }
 
 /**
- * Composites a full-page King Fahd 1405H transparent PNG onto a single `<canvas>`:
+ * Composites a full-page King Fahd 1405H true-alpha PNG onto a single `<canvas>`:
  * - Single `source-in` pass tints all page ink to `inkColor` (light/dark/darker_night)
  * - Clipped `source-atop` passes color the quarter star (`۞`) and optional Meccan/Medinan
  *   Surah title calligraphy inside each baked-in Surah banner without touching the banner frame

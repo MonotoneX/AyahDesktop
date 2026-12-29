@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
 """
-Builds the self-contained King Fahd 1405H (Classic Madani) Mushaf asset pack
-(`king-fahd-1405.zip`) for on-demand download from GitHub Releases (`assets-v1`).
+Builds the self-contained high-resolution King Fahd 1405H (Classic Madani) Mushaf
+asset pack (`king-fahd-1405.zip`, v2) for on-demand download from GitHub Releases (`assets-v1`).
 
 Sources (matching Quran for Android `madani` 1405H provider):
-  - https://files.quran.app/hafs/madani/zips/images_1260.zip (604 transparent 1260x2038 PNGs)
-  - https://files.quran.app/hafs/madani/databases/ayahinfo/ayahinfo_1260.zip (88,246 glyph boxes)
+  - https://files.quran.app/hafs/madani/zips/images_1920.zip (604 1920x3106 PNGs)
+  - https://files.quran.app/hafs/madani/databases/ayahinfo/ayahinfo_1024.zip (88,246 glyph boxes aligned to width_1920)
   - assets/databases/quran.db (AyahDesktop's canonical verse_id / chapter / part / quarter metadata)
 
+Key image processing step (lossless, zero recompression):
+  Quran Android's `madani` PNGs store anti-aliasing as opaque gray palette shades
+  (alpha=255) on transparent white (`tRNS=[0]`), which causes canvas `source-in`
+  ink tinting to turn faint gray edges into solid bold ink. This script losslessly
+  rewrites each PNG's `PLTE` + `tRNS` chunks (and converts the 4 8-bit grayscale
+  pages to indexed color type 3 with identical `IDAT` stream) so every pixel uses
+  pure-black RGB `(0,0,0)` with smooth anti-aliasing in the alpha channel (`tRNS`),
+  matching Ayah's native PNG format.
+
 Output zip layout (`king-fahd-1405.zip`):
+  - pack_v2.json
   - madani_1405.db
-      * pages(number, is_right, part_number, quarter_id, chapter_numbers)
-      * quarters(identifier, start_page)
-      * verse_pages(verse_id, page_number)
-      * verse_highlights(id, verse_id, page_number, line, left_x, right_x, top_y, bottom_y)
-      * verse_markers(verse_id, page_number, line, center_x, center_y)
-      * chapter_headers(id, page_number, chapter_number, line, left_x, top_y, right_x, bottom_y)
-      * quarter_markers(page_number, quarter_id, hizb_number, hizb_fraction, line, left_x, top_y, right_x, bottom_y)
-  - pages/page001.png .. pages/page604.png
+  - pages/page001.png .. pages/page604.png (1920x3106 true-alpha anti-aliased PNGs)
 """
 import argparse
 import concurrent.futures
@@ -33,11 +36,15 @@ import zlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QURAN_DB_PATH = os.path.join(ROOT, "assets", "databases", "quran.db")
 
-IMAGES_1260_URL = "https://files.quran.app/hafs/madani/zips/images_1260.zip"
-AYAHINFO_1260_URL = "https://files.quran.app/hafs/madani/databases/ayahinfo/ayahinfo_1260.zip"
+IMAGES_1920_URL = "https://files.quran.app/hafs/madani/zips/images_1920.zip"
+AYAHINFO_1024_URL = "https://files.quran.app/hafs/madani/databases/ayahinfo/ayahinfo_1024.zip"
 
-IMG_W = 1260
-IMG_H = 2038
+IMG_W = 1920
+IMG_H = 3106
+INFO_W = 1024.0
+INFO_H = 1656.0
+# Pages 1 & 2 in width_1920 are shifted upward by 0.0271 relative to ayahinfo_1024
+PAGE_1_2_DY = -0.0271
 
 
 def download_if_missing(url: str, dest: str) -> None:
@@ -48,6 +55,87 @@ def download_if_missing(url: str, dest: str) -> None:
     tmp = dest + ".part"
     urllib.request.urlretrieve(url, tmp)
     os.replace(tmp, dest)
+
+
+def convert_png_to_true_alpha(in_path: str, out_path: str) -> None:
+    """
+    Losslessly converts opaque-gray indexed PNGs (ct=3) and 8-bit grayscale PNGs
+    (ct=0, bd=8, tRNS=(0,255)) into pure-black true-alpha indexed PNGs (ct=3,
+    PLTE=(0,0,0)..., tRNS=[255 - luma]) without touching `IDAT`.
+    """
+    with open(in_path, "rb") as f:
+        sig = f.read(8)
+        assert sig == b"\x89PNG\r\n\x1a\n", f"Not a PNG: {in_path}"
+        chunks = []
+        while True:
+            hdr = f.read(8)
+            if not hdr:
+                break
+            ln, ct_b = struct.unpack(">I4s", hdr)
+            data = f.read(ln)
+            f.read(4)
+            chunks.append((ct_b, data))
+
+    ihdr = next(d for c, d in chunks if c == b"IHDR")
+    w, h, bd, ct, comp, flt, interl = struct.unpack(">IIBBBBB", ihdr[:13])
+    assert (w, h) == (IMG_W, IMG_H), f"Unexpected dimensions in {in_path}: {w}x{h}"
+
+    out_chunks = []
+
+    if ct == 0 and bd == 8:
+        # 8-bit grayscale IDAT has 1 byte/pixel (0=black .. 255=white), identical to 8-bit indexed IDAT!
+        new_ihdr = struct.pack(">IIBBBBB", w, h, 8, 3, comp, flt, interl)
+        black_plte = b"\x00\x00\x00" * 256
+        alpha_trns = bytes(255 - i for i in range(256))
+        inserted = False
+        for c, d in chunks:
+            if c == b"IHDR":
+                out_chunks.append((b"IHDR", new_ihdr))
+            elif c == b"tRNS":
+                # Replaced by full 256-entry alpha tRNS
+                continue
+            elif c == b"IDAT" and not inserted:
+                out_chunks.append((b"PLTE", black_plte))
+                out_chunks.append((b"tRNS", alpha_trns))
+                out_chunks.append((c, d))
+                inserted = True
+            else:
+                out_chunks.append((c, d))
+    elif ct == 3 and bd in (4, 8):
+        has_trns = any(c == b"tRNS" for c, _ in chunks)
+        computed_trns = None
+        for c, d in chunks:
+            if c == b"PLTE":
+                n = len(d) // 3
+                new_plte = b"\x00\x00\x00" * n
+                trns_bytes = bytearray(n)
+                for i in range(n):
+                    r, g, b = d[i * 3], d[i * 3 + 1], d[i * 3 + 2]
+                    luma = int(round(0.299 * r + 0.587 * g + 0.114 * b))
+                    trns_bytes[i] = max(0, min(255, 255 - luma))
+                computed_trns = bytes(trns_bytes)
+                out_chunks.append((b"PLTE", new_plte))
+                if not has_trns:
+                    out_chunks.append((b"tRNS", computed_trns))
+            elif c == b"tRNS":
+                assert computed_trns is not None
+                merged = bytearray(computed_trns)
+                for i, orig_a in enumerate(d):
+                    if i < len(merged):
+                        merged[i] = min(merged[i], orig_a)
+                out_chunks.append((b"tRNS", bytes(merged)))
+            else:
+                out_chunks.append((c, d))
+    else:
+        raise ValueError(f"Unsupported PNG color type in {in_path}: ct={ct}, bd={bd}")
+
+    with open(out_path, "wb") as f:
+        f.write(sig)
+        for c, d in out_chunks:
+            f.write(struct.pack(">I", len(d)))
+            f.write(c)
+            f.write(d)
+            f.write(struct.pack(">I", zlib.crc32(c + d) & 0xFFFFFFFF))
 
 
 def _unfilter_scanlines(raw: bytes, pos: int, h: int, stride: int, bpp: int):
@@ -187,20 +275,30 @@ def decode_png_alpha(path: str):
 
 def detect_banner_title_boxes(w: int, h: int, alpha: bytearray):
     """
-    Detects Surah header banners on a 1260x2038 1405H page PNG and returns tight
+    Detects Surah header banners on a 1920x3106 1405H page PNG and returns tight
     bounding boxes around ONLY the centered Surah calligraphy title inside each
     banner (leaving the outer ornate border untouched).
     """
+    scale_x = w / 1260.0
+    scale_y = h / 2038.0
+    min_wide_px = int(round(1000 * scale_x))
+    max_gap_y = int(round(180 * scale_y))
+    min_band_h = int(round(110 * scale_y))
+    max_band_h = int(round(170 * scale_y))
+    pad_y = int(round(22 * scale_y))
+    ix0 = int(round(405 * scale_x))
+    ix1 = int(round(855 * scale_x))
+    pad_box = int(round(3 * scale_x))
+
     wide_rows = []
     for y in range(h):
         row = alpha[y * w : (y + 1) * w]
-        # Top/bottom horizontal banner rules span nearly full width (>1000 opaque px)
-        if row.count(0) < (w - 1000):
+        if row.count(0) < (w - min_wide_px):
             wide_rows.append(y)
 
     bands = []
     for y in wide_rows:
-        if not bands or y - bands[-1][1] > 180:
+        if not bands or y - bands[-1][1] > max_gap_y:
             bands.append([y, y])
         else:
             bands[-1][1] = y
@@ -208,22 +306,17 @@ def detect_banner_title_boxes(w: int, h: int, alpha: bytearray):
     boxes = []
     for y0, y1 in bands:
         band_h = y1 - y0
-        if not (110 <= band_h <= 170):
+        if not (min_band_h <= band_h <= max_band_h):
             continue
-        # Inner title region sits safely inside the horizontal top/bottom border lines
-        # and between the left/right circular medallions (~x=405..855).
-        iy0 = y0 + 22
-        iy1 = y1 - 22
-        ix0 = 405
-        ix1 = 855
+        iy0 = y0 + pad_y
+        iy1 = y1 - pad_y
 
-        # Find tight ink bounds inside (ix0..ix1, iy0..iy1)
         min_x, max_x = ix1, ix0
         min_y, max_y = iy1, iy0
         for y in range(iy0, iy1):
             ro = y * w
             for x in range(ix0, ix1):
-                if alpha[ro + x] > 0:
+                if alpha[ro + x] > 16:
                     if x < min_x:
                         min_x = x
                     if x > max_x:
@@ -234,71 +327,80 @@ def detect_banner_title_boxes(w: int, h: int, alpha: bytearray):
                         max_y = y
 
         if max_x <= min_x or max_y <= min_y:
-            # Fallback to inner box if somehow empty
             min_x, max_x, min_y, max_y = ix0, ix1, iy0, iy1
 
-        # Add 3px safe padding clamped to the inner frame
-        bx0 = max(ix0, min_x - 3)
-        bx1 = min(ix1, max_x + 4)
-        by0 = max(iy0, min_y - 3)
-        by1 = min(iy1, max_y + 4)
-        # Approximate 0-based line index (0..14)
+        bx0 = max(ix0, min_x - pad_box)
+        bx1 = min(ix1, max_x + pad_box + 1)
+        by0 = max(iy0, min_y - pad_box)
+        by1 = min(iy1, max_y + pad_box + 1)
         approx_line = max(0, min(14, int(round(((y0 + y1) / 2.0) / (h / 15.0) - 0.5))))
         boxes.append((approx_line, bx0 / w, by0 / h, bx1 / w, by1 / h))
     return boxes
 
 
-def extract_quarter_star_template(img_dir: str):
-    """Extract reference ۞ star template from page 5 (2:26, x=1137..1198, y=580..652)."""
+def extract_quarter_star_template(img_dir: str, conn_m: sqlite3.Connection):
+    """Extract reference ۞ star template from page 5 (2:26, position=1 in ayahinfo_1024)."""
     w, h, alpha = decode_png_alpha(os.path.join(img_dir, "page005.png"))
-    x0, x1, y0, y1 = 1137, 1198, 580, 652
-    # Tight crop around ink
+    gx0, gx1, gy0, gy1 = conn_m.execute(
+        "SELECT min_x, max_x, min_y, max_y FROM glyphs WHERE page_number=5 AND sura_number=2 AND ayah_number=26 ORDER BY position ASC LIMIT 1"
+    ).fetchone()
+    x0 = max(0, int(round((gx0 / INFO_W) * w)) - 8)
+    x1 = min(w, int(round((gx1 / INFO_W) * w)) + 8)
+    y0 = max(0, int(round((gy0 / INFO_H) * h)) - 8)
+    y1 = min(h, int(round((gy1 / INFO_H) * h)) + 8)
+
     min_x, max_x, min_y, max_y = x1, x0, y1, y0
     for y in range(y0, y1):
         for x in range(x0, x1):
-            if alpha[y * w + x] > 0:
+            if alpha[y * w + x] > 16:
                 min_x = min(min_x, x)
                 max_x = max(max_x, x)
                 min_y = min(min_y, y)
                 max_y = max(max_y, y)
     tw, th = max_x - min_x + 1, max_y - min_y + 1
-    tmpl = [alpha[y * w + x] for y in range(min_y, max_y + 1) for x in range(min_x, max_x + 1)]
+    # Downsample template 2x for fast, accurate matching at 1920px
+    stw, sth = max(1, tw // 2), max(1, th // 2)
+    tmpl = [
+        alpha[(min_y + dy * 2) * w + (min_x + dx * 2)]
+        for dy in range(sth)
+        for dx in range(stw)
+    ]
     norm = math.sqrt(sum(v * v for v in tmpl))
-    return tw, th, tmpl, norm
+    return tw, th, stw, sth, tmpl, norm
 
 
-def cosine_match_star(alpha, w, h, tw, th, tmpl, tmpl_norm, rx0, ry0, rx1, ry1):
-    """Search within (rx0..rx1, ry0..ry1) for the ۞ star template and return (score, bx0, by0, bx1, by1)."""
-    x_min = max(0, rx0 - 12)
-    y_min = max(0, ry0 - 12)
-    x_max = min(w - tw, rx1 - tw + 12)
-    y_max = min(h - th, ry1 - th + 12)
+def cosine_match_star(alpha, w, h, tw, th, stw, sth, tmpl, tmpl_norm, rx0, ry0, rx1, ry1):
+    """Search within (rx0..rx1, ry0..ry1) for the ۞ star template using 2x stride matching."""
+    x_min = max(0, rx0 - 20)
+    y_min = max(0, ry0 - 20)
+    x_max = min(w - tw, rx1 - tw + 20)
+    y_max = min(h - th, ry1 - th + 20)
     if x_max < x_min or y_max < y_min:
         return 0.0, rx0, ry0, rx1, ry1
 
-    nz = [(dy, dx, tmpl[dy * tw + dx]) for dy in range(th) for dx in range(tw) if tmpl[dy * tw + dx] > 0]
-    probes = [(dy, dx) for dy, dx, tv in nz if tv >= 220][:: max(1, len(nz) // 8)][:6]
+    nz = [(dy, dx, tmpl[dy * stw + dx]) for dy in range(sth) for dx in range(stw) if tmpl[dy * stw + dx] > 16]
+    probes = [(dy, dx) for dy, dx, tv in nz if tv >= 200][:: max(1, len(nz) // 8)][:6]
 
     best_score = -1.0
     best_xy = (rx0, ry0)
-    for y in range(y_min, y_max + 1):
-        for x in range(x_min, x_max + 1):
+    for y in range(y_min, y_max + 1, 2):
+        for x in range(x_min, x_max + 1, 2):
             hits = 0
             for pdy, pdx in probes:
-                if alpha[(y + pdy) * w + (x + pdx)] > 64:
+                if alpha[(y + pdy * 2) * w + (x + pdx * 2)] > 64:
                     hits += 1
             if hits < 4:
                 continue
             dot = 0
             for dy, dx, tv in nz:
-                dot += alpha[(y + dy) * w + (x + dx)] * tv
+                dot += alpha[(y + dy * 2) * w + (x + dx * 2)] * tv
             if dot <= 0:
                 continue
             patch_sq = 0
-            for dy in range(th):
-                ro = (y + dy) * w + x
-                for dx in range(tw):
-                    av = alpha[ro + dx]
+            for dy in range(sth):
+                row_off = (y + dy * 2) * w + x
+                for dx in range(stw):
+                    av = alpha[row_off + dx * 2]
                     patch_sq += av * av
             score = dot / (tmpl_norm * math.sqrt(patch_sq))
             if score > best_score:
@@ -306,11 +408,58 @@ def cosine_match_star(alpha, w, h, tw, th, tmpl, tmpl_norm, rx0, ry0, rx1, ry1):
                 best_xy = (x, y)
 
     bx, by = best_xy
-    return best_score, max(0, bx - 1), max(0, by - 1), min(w, bx + tw + 1), min(h, by + th + 1)
+    return best_score, max(0, bx - 2), max(0, by - 2), min(w, bx + tw + 2), min(h, by + th + 2)
+
+
+def _process_single_page(task):
+    page_num, raw_png_path, out_png_path, q_tasks, tw, th, stw, sth, star_tmpl, star_norm = task
+
+    # 1. Losslessly rewrite PNG to pure-black true-alpha anti-aliased format
+    convert_png_to_true_alpha(raw_png_path, out_png_path)
+
+    # 2. Decode true alpha & detect Surah header calligraphy boxes + quarter stars
+    w, h, alpha = decode_png_alpha(out_png_path)
+    assert (w, h) == (IMG_W, IMG_H), f"Unexpected dimensions on page {page_num}: {w}x{h}"
+
+    page_banners = [
+        (page_num, line0, round(lx, 6), round(ty, 6), round(rx, 6), round(by, 6))
+        for line0, lx, ty, rx, by in detect_banner_title_boxes(w, h, alpha)
+    ]
+
+    page_qmarkers = []
+    page_skipped = []
+    dy = PAGE_1_2_DY if page_num in (1, 2) else 0.0
+    for qid, hizb_num, hizb_frac, ch, vn, g in q_tasks:
+        g_line, gx0, gx1, gy0, gy1 = g
+        rx0 = int(round((gx0 / INFO_W) * w))
+        rx1 = int(round((gx1 / INFO_W) * w))
+        ry0 = int(round(((gy0 / INFO_H) + dy) * h))
+        ry1 = int(round(((gy1 / INFO_H) + dy) * h))
+        score, sx0, sy0, sx1, sy1 = cosine_match_star(
+            alpha, w, h, tw, th, stw, sth, star_tmpl, star_norm, rx0, ry0, rx1, ry1
+        )
+        if score >= 0.75:
+            page_qmarkers.append(
+                (
+                    page_num,
+                    qid,
+                    hizb_num,
+                    hizb_frac,
+                    max(0, min(14, g_line - 1)),
+                    round(sx0 / w, 6),
+                    round(sy0 / h, 6),
+                    round(sx1 / w, 6),
+                    round(sy1 / h, 6),
+                )
+            )
+        else:
+            page_skipped.append((qid, page_num, f"{ch}:{vn}", round(score, 3)))
+
+    return page_banners, page_qmarkers, page_skipped
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build King Fahd 1405H asset pack for AyahDesktop")
+    parser = argparse.ArgumentParser(description="Build King Fahd 1405H v2 (1920px true-alpha) asset pack")
     parser.add_argument(
         "--work-dir",
         default="/tmp/ayah-king-fahd-1405",
@@ -324,21 +473,24 @@ def main():
     args = parser.parse_args()
 
     os.makedirs(args.work_dir, exist_ok=True)
-    images_zip = os.path.join(args.work_dir, "images_1260.zip")
-    ayahinfo_zip = os.path.join(args.work_dir, "ayahinfo_1260.zip")
+    images_zip = os.path.join(args.work_dir, "images_1920.zip")
+    ayahinfo_zip = os.path.join(args.work_dir, "ayahinfo_1024.zip")
 
-    download_if_missing(IMAGES_1260_URL, images_zip)
-    download_if_missing(AYAHINFO_1260_URL, ayahinfo_zip)
+    download_if_missing(IMAGES_1920_URL, images_zip)
+    download_if_missing(AYAHINFO_1024_URL, ayahinfo_zip)
 
-    ayahinfo_db = os.path.join(args.work_dir, "ayahinfo_1260.db")
+    ayahinfo_db = os.path.join(args.work_dir, "ayahinfo_1024.db")
     if not os.path.exists(ayahinfo_db):
         with zipfile.ZipFile(ayahinfo_zip) as zf:
             zf.extractall(args.work_dir)
 
-    img_dir = os.path.join(args.work_dir, "images_raw", "width_1260")
-    if not os.path.exists(os.path.join(img_dir, "page604.png")):
+    raw_img_dir = os.path.join(args.work_dir, "images_1920_raw", "width_1920")
+    if not os.path.exists(os.path.join(raw_img_dir, "page604.png")):
         with zipfile.ZipFile(images_zip) as zf:
-            zf.extractall(os.path.join(args.work_dir, "images_raw"))
+            zf.extractall(os.path.join(args.work_dir, "images_1920_raw"))
+
+    true_alpha_dir = os.path.join(args.work_dir, "pages_1920_true_alpha")
+    os.makedirs(true_alpha_dir, exist_ok=True)
 
     conn_a = sqlite3.connect(QURAN_DB_PATH)
     conn_m = sqlite3.connect(ayahinfo_db)
@@ -377,11 +529,10 @@ def main():
     for qid, hizb_num, hizb_frac, fvid in quarter_rows:
         sp = verse_pages[fvid]
         quarters_1405[qid] = sp
-        # Match Ayah's convention: quarter_id attached to the page where that quarter starts
         if sp not in page_quarter_id:
             page_quarter_id[sp] = qid
 
-    # 3. Build verse_highlights (grouped by page_number, line_number, sura_number, ayah_number)
+    # 3. Build verse_highlights normalized to [0..1] for width_1920 (using ayahinfo_1024 + exact p.1/2 dy)
     highlights_rows = []
     for page_num, line_num, sura, ayah, min_x, max_x, min_y, max_y in conn_m.execute(
         """
@@ -393,13 +544,12 @@ def main():
         """
     ):
         vid, _, _ = verse_meta[(sura, ayah)]
-        # Line numbers in ayahinfo_1260.db are 1..15; store 0..14 matching AyahDesktop
         line0 = max(0, min(14, line_num - 1))
-        # Subtle padding for clean highlight pills, clamped to [0, 1]
-        lx = max(0.0, (min_x - 4) / IMG_W)
-        rx = min(1.0, (max_x + 4) / IMG_W)
-        ty = max(0.0, (min_y - 6) / IMG_H)
-        by = min(1.0, (max_y + 6) / IMG_H)
+        dy = PAGE_1_2_DY if page_num in (1, 2) else 0.0
+        lx = max(0.0, (min_x - 3.0) / INFO_W)
+        rx = min(1.0, (max_x + 3.0) / INFO_W)
+        ty = max(0.0, (min_y - 5.0) / INFO_H + dy)
+        by = min(1.0, (max_y + 5.0) / INFO_H + dy)
         highlights_rows.append((vid, page_num, line0, round(lx, 6), round(rx, 6), round(ty, 6), round(by, 6)))
 
     # 4. Build verse_markers (center of final rosette glyph MAX(position) per ayah)
@@ -421,17 +571,21 @@ def main():
     ):
         vid, _, _ = verse_meta[(sura, ayah)]
         line0 = max(0, min(14, line_num - 1))
-        cx = round(((min_x + max_x) / 2.0) / IMG_W, 6)
-        cy = round(((min_y + max_y) / 2.0) / IMG_H, 6)
+        dy = PAGE_1_2_DY if page_num in (1, 2) else 0.0
+        cx = round(((min_x + max_x) / 2.0) / INFO_W, 6)
+        cy = round(max(0.0, min(1.0, ((min_y + max_y) / 2.0) / INFO_H + dy)), 6)
         markers_rows.append((vid, page_num, line0, cx, cy))
 
     assert len(markers_rows) == 6236, f"Expected 6236 verse markers, got {len(markers_rows)}"
 
-    # 5. Scan all 604 PNGs in parallel to detect ALL 114 Surah header title boxes & ALL ۞ quarter stars
-    print("Scanning 604 PNGs for Surah header calligraphy boxes and quarter stars...")
-    tw, th, star_tmpl, star_norm = extract_quarter_star_template(img_dir)
+    # 5. Convert page 5 first so we can extract the true-alpha ۞ template, then process all 604 pages in parallel
+    print("Converting 604 1920x3106 PNGs to true-alpha and scanning for Surah headers & quarter stars...")
+    convert_png_to_true_alpha(
+        os.path.join(raw_img_dir, "page005.png"),
+        os.path.join(true_alpha_dir, "page005.png"),
+    )
+    tw, th, stw, sth, star_tmpl, star_norm = extract_quarter_star_template(true_alpha_dir, conn_m)
 
-    # Pre-resolve quarter glyph candidates so workers don't need SQLite handles
     quarter_tasks_by_page = {}
     for qid, hizb_num, hizb_frac, fvid in quarter_rows:
         if qid == 0:
@@ -446,17 +600,28 @@ def main():
         if g:
             quarter_tasks_by_page.setdefault(sp, []).append((qid, hizb_num, hizb_frac, ch, vn, g))
 
-    all_banners = []  # (page_num, line0, lx, ty, rx, by)
+    all_banners = []
     quarter_markers_rows = []
     skipped_quarters = []
 
     work_items = [
-        (page_num, os.path.join(img_dir, f"page{page_num:03d}.png"), quarter_tasks_by_page.get(page_num, []), tw, th, star_tmpl, star_norm)
+        (
+            page_num,
+            os.path.join(raw_img_dir, f"page{page_num:03d}.png"),
+            os.path.join(true_alpha_dir, f"page{page_num:03d}.png"),
+            quarter_tasks_by_page.get(page_num, []),
+            tw,
+            th,
+            stw,
+            sth,
+            star_tmpl,
+            star_norm,
+        )
         for page_num in range(1, 605)
     ]
 
     with concurrent.futures.ProcessPoolExecutor() as pool:
-        for page_banners, page_qmarkers, page_skipped in pool.map(_scan_single_page, work_items, chunksize=8):
+        for page_banners, page_qmarkers, page_skipped in pool.map(_process_single_page, work_items, chunksize=8):
             all_banners.extend(page_banners)
             quarter_markers_rows.extend(page_qmarkers)
             skipped_quarters.extend(page_skipped)
@@ -469,7 +634,6 @@ def main():
 
     assert len(all_banners) == 114, f"Expected exactly 114 Surah banners, found {len(all_banners)}!"
 
-    # Match each detected banner sequentially to Surah 1..114 and verify proximity to Surah's start page!
     chapter_headers_rows = []
     for idx, (page_num, line0, lx, ty, rx, by) in enumerate(all_banners):
         ch_num = idx + 1
@@ -487,7 +651,6 @@ def main():
         assert len(vlist) > 0, f"Page {page_num} has no verses!"
         first_vid = vlist[0][0]
         _, _, first_part, _ = verse_by_id[first_vid]
-        # Distinct chapters appearing on this page in order
         chs = []
         for _, ch, _ in vlist:
             if not chs or chs[-1] != ch:
@@ -504,6 +667,7 @@ def main():
     dst = sqlite3.connect(out_db)
     dst.executescript(
         """
+        PRAGMA user_version = 2;
         CREATE TABLE pages (
             number INTEGER PRIMARY KEY,
             is_right INTEGER NOT NULL,
@@ -585,54 +749,23 @@ def main():
     db_size = os.path.getsize(out_db)
     print(f"Built {out_db} ({db_size / 1024:.1f} KiB)")
 
-    # 8. Package king-fahd-1405.zip (STORE PNGs since they're already compressed; DEFLATE SQLite DB)
+    pack_meta = json.dumps(
+        {"version": 2, "width": IMG_W, "height": IMG_H, "true_alpha": True},
+        indent=2,
+    )
+
+    # 8. Package king-fahd-1405.zip (STORE PNGs since they're already compressed; DEFLATE SQLite DB & JSON)
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     tmp_zip = args.output + ".part"
     with zipfile.ZipFile(tmp_zip, "w") as zf:
+        zf.writestr("pack_v2.json", pack_meta, compress_type=zipfile.ZIP_DEFLATED)
         zf.write(out_db, "madani_1405.db", compress_type=zipfile.ZIP_DEFLATED)
         for page_num in range(1, 605):
-            src_png = os.path.join(img_dir, f"page{page_num:03d}.png")
+            src_png = os.path.join(true_alpha_dir, f"page{page_num:03d}.png")
             zf.write(src_png, f"pages/page{page_num:03d}.png", compress_type=zipfile.ZIP_STORED)
     os.replace(tmp_zip, args.output)
     zip_size = os.path.getsize(args.output)
     print(f"Packaged {args.output} ({zip_size / (1024 * 1024):.2f} MiB)")
-
-
-def _scan_single_page(task):
-    page_num, png_path, q_tasks, tw, th, star_tmpl, star_norm = task
-    w, h, alpha = decode_png_alpha(png_path)
-    assert (w, h) == (IMG_W, IMG_H), f"Unexpected dimensions on page {page_num}: {w}x{h}"
-
-    page_banners = [
-        (page_num, line0, round(lx, 6), round(ty, 6), round(rx, 6), round(by, 6))
-        for line0, lx, ty, rx, by in detect_banner_title_boxes(w, h, alpha)
-    ]
-
-    page_qmarkers = []
-    page_skipped = []
-    for qid, hizb_num, hizb_frac, ch, vn, g in q_tasks:
-        g_line, gx0, gx1, gy0, gy1 = g
-        score, sx0, sy0, sx1, sy1 = cosine_match_star(
-            alpha, w, h, tw, th, star_tmpl, star_norm, gx0, gy0, gx1, gy1
-        )
-        if score >= 0.78:
-            page_qmarkers.append(
-                (
-                    page_num,
-                    qid,
-                    hizb_num,
-                    hizb_frac,
-                    max(0, min(14, g_line - 1)),
-                    round(sx0 / w, 6),
-                    round(sy0 / h, 6),
-                    round(sx1 / w, 6),
-                    round(sy1 / h, 6),
-                )
-            )
-        else:
-            page_skipped.append((qid, page_num, f"{ch}:{vn}", round(score, 3)))
-
-    return page_banners, page_qmarkers, page_skipped
 
 
 if __name__ == "__main__":
