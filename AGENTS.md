@@ -75,7 +75,7 @@ AyahDesktop/
 
 - **Commit incrementally** in logical chunks — avoid giant monolithic commits.
 - **Never commit** gitignored / generated / proprietary binaries:
-  - `./decompiled/` and `./research/` reference APKs (`*.apk`, kept locally as reference only)
+  - `./research/` reference APKs (`*.apk`, kept locally as reference only)
   - `/assets/quran-images/` (~113 MiB of extracted PNGs; bundled at build time via `tauri.conf.json`)
   - `king-fahd-1405.zip` (~114 MiB; hosted on the GitHub `assets-v1` prerelease and downloaded on-demand into `<user_data_dir>/mushaf/king_fahd_1405/`)
   - `/target/`, `/dist/`, `node_modules/`
@@ -146,7 +146,7 @@ Keep these user-specified requirements intact when modifying the UI:
 - **Native `<select>` on Linux GTK dark mode:**
   - Never use raw `<select>` — GTK renders white-on-white dropdowns in dark themes. Always use our themed `src/components/ui/select.tsx`.
 - **Vite file watcher ignores (`vite.config.ts`):**
-  - `server.watch.ignored` excludes `**/target/**`, `**/assets/quran-images/**`, `**/assets/qcf-fonts/**`, and `**/decompiled/**` to avoid inotify exhaustion during `tauri dev`.
+  - `server.watch.ignored` excludes `**/target/**`, `**/assets/quran-images/**`, and `**/assets/qcf-fonts/**` to avoid inotify exhaustion during `tauri dev`.
 - **Cargo build speed:**
   - Root `Cargo.toml` sets `[profile.dev.package."*"] debug = false; opt-level = 1` to keep incremental dev builds fast. Avoid switching between host shell and `nix-shell` in the same `target/` dir, as changing `CC`/`PKG_CONFIG_PATH` invalidates all crate caches.
 

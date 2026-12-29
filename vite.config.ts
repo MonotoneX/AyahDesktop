@@ -25,7 +25,6 @@ export default defineConfig({
         "**/target/**",
         "**/assets/quran-images/**",
         "**/assets/qcf-fonts/**",
-        "**/decompiled/**",
       ],
     },
   },
