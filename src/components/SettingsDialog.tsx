@@ -583,7 +583,7 @@ export function SettingsDialog() {
               <div className="text-[0.8rem] text-muted-foreground">
                 الإصدار الحالي:{" "}
                 <span className="font-bold text-foreground" dir="ltr">
-                  {currentVersion ?? "0.3.1"}
+                  {currentVersion ?? "0.4.0"}
                 </span>
               </div>
             </div>
